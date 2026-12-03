@@ -67,47 +67,101 @@ mainStyle = do
     "font-family" -: "system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,Oxygen-Sans,Ubuntu,Cantarell,\"Helvetica Neue\",sans-serif"
   C.body ? do
     C.backgroundColor "#222222"
-    C.color "#CDCDCF"
+    C.color "#BDBDC4"
     C.minHeight (C.vh 100)
     C.display C.flex
     C.flexDirection C.column
-  C.a ? C.color C.inherit
-  C.code ? C.fontFamily [] [C.monospace]
+  C.a ? do
+    C.color "#E7E7ED"
+    "text-decoration-color" -: "#6A6A72"
+    "text-underline-offset" -: "0.15em"
+  "a:hover" ? ("text-decoration-color" -: "#E7E7ED")
+  -- Browsers shrink text set in monospace alone; naming the family twice
+  -- turns that off, and the size is set relative to the text instead.
+  C.code ? do
+    "font-family" -: "monospace, monospace"
+    C.fontSize (C.em 0.8125)
+    C.backgroundColor (C.rgba 0 0 0 0.2)
+    C.padding (C.em 0.15) (C.em 0.3) (C.em 0.15) (C.em 0.3)
+    C.borderRadius (C.px 3) (C.px 3) (C.px 3) (C.px 3)
+  "a code" ? C.backgroundColor C.transparent
   ".nowrap" ? C.whiteSpace C.nowrap
   snippetCss
   ".header" ? do
-    C.color "#EDEDED"
-    C.sym C.padding (C.px 20)
-    "background" -: "linear-gradient(to bottom right, #3A2A85 30%, transparent)"
+    C.color "#E7E7ED"
+    C.padding (C.px 72) (C.px 24) (C.px 60) (C.px 24)
+    C.backgroundColor "#2B2155"
     C.textAlign C.center
+    C.h1 ? do
+      "font-size" -: "clamp(30px, 5vw, 44px)"
+      C.margin C.nil C.nil (C.px 10) C.nil
+      C.fontWeight (C.weight 700)
+      C.letterSpacing (C.em (-0.01))
+      "text-wrap" -: "balance"
+    C.h2 ? do
+      C.fontSize (C.px 13)
+      C.fontWeight (C.weight 400)
+      C.letterSpacing (C.em 0.08)
+      C.textTransform C.uppercase
+      C.color "#97979E"
+      C.sym C.margin C.nil
   ".topics" ? do
     "flex" -: "1"
-    C.sym C.padding (C.px 20)
+    C.padding (C.px 40) (C.px 30) (C.px 40) (C.px 30)
     C.display C.grid
     C.justifyContent C.center
-    "grid-template-columns" -: "repeat(auto-fill, 320px)"
-    "grid-gap" -: "20px"
+    "grid-template-columns" -: "repeat(auto-fill, minmax(min(320px, 100%), 360px))"
+    "grid-gap" -: "24px"
     "grid-auto-rows" -: "min-content"
-  C.query C.all [C.Media.minWidth (C.px 1333)] $ do
+  C.query C.all [C.Media.minWidth (C.px 1600)] $ do
     ".topics" ? do
-      "grid-template-columns" -: "repeat(4, 320px)"
+      "grid-template-columns" -: "repeat(4, 360px)"
   ".topic" ? do
-    C.sym C.padding (C.px 20)
-    "background" -: "linear-gradient(to top left, #222222, #333333)"
-    "border" -: "1px solid #333333"
+    C.padding (C.px 22) (C.px 20) (C.px 8) (C.px 20)
+    C.border (C.px 1) C.solid (C.rgb 0x33 0x33 0x33)
+    C.borderRadius (C.px 6) (C.px 6) (C.px 6) (C.px 6)
+    C.backgroundColor (C.rgba 255 255 255 0.025)
+    "overflow-wrap" -: "break-word"
+    C.transition "border-color" (C.ms 150) C.ease (C.sec 0)
+    C.h2 ? do
+      C.fontSize (C.px 20)
+      C.fontWeight (C.weight 600)
+      C.color "#E7E7ED"
+      C.margin C.nil C.nil (C.px 14) C.nil
+      C.paddingBottom (C.px 12)
+      C.borderBottom (C.px 1) C.solid (C.rgb 0x33 0x33 0x33)
+    C.p ? do
+      C.fontSize (C.px 15)
+      C.lineHeight (C.unitless 1.6)
+      C.margin C.nil C.nil (C.px 14) C.nil
+      "text-wrap" -: "pretty"
+  ".topic:hover" ? C.borderColor "#56565F"
   traverse_ topicCss topics
   ".footer" ? do
-    C.color "#888888"
+    C.margin C.nil C.auto C.nil C.auto
+    C.padding (C.px 24) (C.px 24) (C.px 16) (C.px 24)
+    C.fontSize (C.px 13.5)
+    C.color "#97979E"
     C.textAlign C.center
+    C.a ? C.color C.inherit
+  C.query C.all [C.Media.maxWidth (C.px 640)] $ do
+    ".header" ? C.padding (C.px 48) (C.px 20) (C.px 40) (C.px 20)
+    ".topics" ? do
+      C.padding (C.px 20) (C.px 12) (C.px 20) (C.px 12)
+      "grid-gap" -: "16px"
 
 snippetCss :: C.Css
 snippetCss = do
   ".snippet" ? do
     C.display C.block
-    C.background (C.rgba 0 0 0 0.4)
-    C.sym C.padding (C.em 1)
-    C.marginTop (C.em 1)
-    C.marginBottom (C.em 1)
+    C.fontSize (C.em 0.8125)
+    C.lineHeight (C.unitless 1.5)
+    C.backgroundColor (C.rgba 0 0 0 0.25)
+    C.color "#E7E7ED"
+    C.padding (C.px 12) (C.px 14) (C.px 12) (C.px 14)
+    C.borderRadius (C.px 4) (C.px 4) (C.px 4) (C.px 4)
+    C.margin C.nil C.nil (C.px 14) C.nil
+  ".prompt::before" ? C.color "#707078"
   ".prompt" ? do
     let m = 2
     C.marginLeft (C.em m)
