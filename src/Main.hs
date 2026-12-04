@@ -92,14 +92,11 @@ mainStyle = do
   ".header" ? do
     C.color "#E7E7ED"
     C.padding (C.px 72) (C.px 24) (C.px 60) (C.px 24)
-    -- Two soft colour fields light the band from opposite corners, and a layer
-    -- of grain over them makes it read as a surface (and hides any banding).
+    -- Two soft colour fields light the band from opposite corners.
     C.backgroundColor "#2B2155"
     "background-image" -: T.intercalate ", "
-      [ headerGrain,
-        "radial-gradient(55% 140% at 12% 0%, #4B2F8F, transparent)",
+      [ "radial-gradient(55% 140% at 12% 0%, #4B2F8F, transparent)",
         "radial-gradient(50% 130% at 90% 100%, #1D3F72, transparent)" ]
-    "background-blend-mode" -: "soft-light, normal, normal"
     C.textAlign C.center
     C.h1 ? do
       "font-size" -: "clamp(30px, 5vw, 44px)"
@@ -315,20 +312,6 @@ pipeline = T.concat
 
 showT :: Show a => a -> Text
 showT = T.pack . show
-
--- Film grain: monochrome fractal noise, blended over the header background.
-headerGrain :: Text
-headerGrain = svgUrl $ T.concat
-  [ "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'>",
-    "<filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' ",
-    "numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/>",
-    "</filter><rect width='100%' height='100%' filter='url(#n)' opacity='0.55'/></svg>" ]
-
-svgUrl :: Text -> Text
-svgUrl svg = "url(\"data:image/svg+xml," <> urlEncode svg <> "\")"
-  where
-    urlEncode =
-      T.replace "<" "%3C" . T.replace ">" "%3E" . T.replace "#" "%23" . T.replace "%" "%25"
 
 snippetCss :: C.Css
 snippetCss = do
