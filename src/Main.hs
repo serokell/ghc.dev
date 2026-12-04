@@ -276,7 +276,9 @@ pipelineScript = T.concat
     "  for (const t of tails) t.style.strokeDashoffset = ", showT signalTail, " - l;",
     "  for (const h of heads) h.style.strokeDashoffset = ", showT signalHead, " - l;",
     "}",
+    -- Only a mouse moves it; touch and pen input are ignored.
     "card.addEventListener('pointermove', e => {",
+    "  if (e.pointerType !== 'mouse') return;",
     "  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());",
     "  show(along(p.x));",
     "});",
