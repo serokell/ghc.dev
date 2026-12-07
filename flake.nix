@@ -2,6 +2,8 @@
   description = "ghc-dev";
 
   inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+
     terranix = {
       url = "github:terranix/terranix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -18,8 +20,11 @@
     { self, nixpkgs, serokell-nix, terranix }:
     let
       system = "x86_64-linux";
-      ghc = "ghc92";
-      pkgs = nixpkgs.legacyPackages.${system};
+      ghc = "ghc912";
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfreePredicate = pkg: builtins.elem (pkg.pname) [ "terraform" ];
+      };
       haskellPackages =
         pkgs.haskell.packages.${ghc}.extend(hself: hsuper: {
           ghc-dev-webgen = haskellPackages.callCabal2nix "ghc-dev-webgen" "${self}/src/" {};
