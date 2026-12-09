@@ -14,7 +14,17 @@ jobs:
         run: nix build
       - name: deploy
         if: github.ref_name == 'master'
+        # The playground's files that are named by their content's hash
+        # (scripts, compilers, their runtime and the list of them) never
+        # change, so browsers keep them without asking again; its page, which
+        # names them, they ask about each time, and it goes up after them.
         run: |
-          nix-shell -p awscli --run "aws s3 cp result/out $CDN_BUCKET/ --recursive"
+          nix-shell -p awscli --run "aws s3 cp result/out/playground $CDN_BUCKET/playground/ --recursive \
+            --exclude '*' --include 'assets/*' --include 'rootfs-*.tgz' --include 'wasm-*/*' --include 'bundles-*.json' \
+            --cache-control 'public, max-age=31536000, immutable'"
+          nix-shell -p awscli --run "aws s3 cp result/out/playground $CDN_BUCKET/playground/ --recursive \
+            --exclude 'assets/*' --exclude 'rootfs-*.tgz' --exclude 'wasm-*/*' --exclude 'bundles-*.json' \
+            --cache-control 'no-cache'"
+          nix-shell -p awscli --run "aws s3 cp result/out $CDN_BUCKET/ --recursive --exclude 'playground/*'"
           echo +++ Invalidating cache
           nix-shell -p awscli --run "aws cloudfront create-invalidation --distribution-id $CDN_DISTRIBUTION_ID --paths '/*'"
