@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GHC Playground</title>
+    <!-- The list of GHC bundles. The site names it by its hash (flake.nix);
+         the dev server serves it as is. -->
+    <meta name="ghc-bundles" content="bundles.json">
+    <!-- Here rather than imported by main.ts, so that the page shown while
+         the app downloads has its colours. The build inlines it. -->
+    <link rel="stylesheet" href="/src/app.css">
+    <!-- The page shown while the app downloads. -->
+    <style>
+      #loading {
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      /* Looks like the app's header, which takes its place. */
+      #loading header {
+        min-height: 56px;
+        padding: 10px 16px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: baseline;
+        column-gap: 14px;
+        flex-wrap: wrap;
+        align-content: center;
+        background-color: #2b2155;
+        background-image: radial-gradient(55% 140% at 12% 0%, #4b2f8f, transparent),
+          radial-gradient(50% 130% at 90% 100%, #1d3f72, transparent);
+      }
+      #loading .home {
+        color: var(--text-bright);
+        font-weight: 700;
+        font-size: 16px;
+      }
+      #loading .subtitle {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-dim);
+      }
+      #loading .center {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 0 16px;
+      }
+      #loading .track {
+        width: min(280px, 100%);
+        height: 4px;
+        border-radius: 2px;
+        background: var(--border);
+        overflow: hidden;
+      }
+      /* It slides unless loadApp measures the download: on the dev server,
+         which has no sizes to give it. */
+      #loading .bar {
+        width: 30%;
+        height: 100%;
+        background: var(--accent);
+        animation: loading-slide 1.2s ease-in-out infinite;
+      }
+      #loading .bar.measured {
+        width: 0;
+        animation: none;
+        transition: width 0.2s;
+      }
+      @keyframes loading-slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(340%);
+        }
+      }
+      #loading .label {
+        font-size: 13px;
+        color: var(--text-dim);
+      }
+      #loading .label.error {
+        color: var(--error);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loading">
+      <header>
+        <span class="home">The Glasgow Haskell Compiler</span>
+        <span class="subtitle">playground</span>
+      </header>
+      <div class="center">
+        <div class="track" role="progressbar" aria-label="Loading the playground">
+          <div class="bar"></div>
+        </div>
+        <span class="label">Loading the editor…</span>
+      </div>
+    </div>
+    <div id="app"></div>
+    <script>
+      // Downloads the app's scripts, with a progress bar, and then runs them.
+      // The build calls this in place of a <script type="module"> (see
+      // vite.config.ts), passing each script's size, the entry's first. The
+      // downloads go through the HTTP cache, which the <script> and its
+      // imports then take them from.
+      function loadApp(sizes) {
+        const bar = document.querySelector("#loading .bar");
+        const label = document.querySelector("#loading .label");
+        const kb = (n) => Math.round(n / 1000);
+        const files = Object.keys(sizes);
+        const total = files.reduce((sum, f) => sum + sizes[f], 0);
+        let loaded = 0;
+        const show = () => {
+          bar.style.width = `${(100 * loaded) / total}%`;
+          label.textContent = `Loading the editor: ${kb(loaded)} of ${kb(total)} KB`;
+        };
+        bar.classList.add("measured");
+        show();
+        const download = async (file) => {
+          const reader = (await fetch(file)).body.getReader();
+          let mine = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const n = Math.min(value.length, sizes[file] - mine);
+            mine += n;
+            loaded += n;
+            show();
+          }
+        };
+        const start = () => {
+          // Should the cache ask the server whether its copies are current,
+          // it asks about every chunk at once, not the entry's imports after
+          // the entry.
+          for (const file of files.slice(1)) {
+            const link = document.createElement("link");
+            link.rel = "modulepreload";
+            link.crossOrigin = "";
+            link.href = file;
+            document.head.append(link);
+          }
+          const script = document.createElement("script");
+          script.type = "module";
+          script.crossOrigin = "";
+          script.src = files[0];
+          script.onerror = () => {
+            label.textContent = "Couldn't load the playground. Reload the page to try again.";
+            label.classList.add("error");
+          };
+          document.head.append(script);
+        };
+        // On a failure, the <script> tries again, and reports it.
+        Promise.all(files.map(download)).catch(() => {}).finally(start);
+      }
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,139 @@
+/* The colours and type of ghc.dev, shared by every part of the playground. */
+
+:root {
+  --page: #222222;
+  --panel: #1b1b1b;
+  --panel-bar: #202020;
+  --border: #333333;
+  --border-strong: #3a3a40;
+  --border-focus: #55555c;
+  --tab-hover: #2a2a2e;
+  --text: #bdbdc4;
+  --text-bright: #e7e7ed;
+  --text-code: #d6d6dc;
+  --text-dim: #97979e;
+  --text-prompt: #8a8a92;
+  --text-faint: #6a6a72;
+  --accent: #cfc4ff;
+  --accent-dim: #aba3cf;
+  --accent-ink: #1e1838;
+  /* Primary buttons are lit like the header: purple from the top left,
+     blue from the bottom right, a little brighter. */
+  --button: #2b2155;
+  --button-light: radial-gradient(90% 160% at 10% 0%, #5a3aa8, transparent),
+    radial-gradient(80% 150% at 95% 100%, #23518c, transparent);
+  --button-light-hover: radial-gradient(90% 160% at 10% 0%, #6a47c0, transparent),
+    radial-gradient(80% 150% at 95% 100%, #2b60a3, transparent);
+  --button-ink: #f2f2f5;
+  --error: #f28b82;
+  --warning: #e3c99a;
+  --success: #8fcb9b;
+  --code-keyword: #c7b8ff;
+  --code-type: #9cc9f5;
+  --code-literal: #e3c99a;
+  --code-comment: #6a6a72;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu,
+    Cantarell, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: var(--font-sans);
+  /* Rather than "normal", which each font sets for itself: the fonts are
+     the system's, so heights would differ from one system to another. */
+  line-height: 1.2;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* A panel of the workspace: a bar of tabs on top, content below. */
+.panel {
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tabs {
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  background: var(--panel-bar);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tab {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  padding: 0 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* A tab's or a button's label, centred by its capitals and baseline, as
+   the eye centres it, where the browser can trim the text to them: a
+   font's box has more room below the baseline (for descenders) than above
+   the capitals. */
+@supports (text-box: trim-both cap alphabetic) {
+  .tab-label,
+  .button-label {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+.tab:hover:not(:disabled):not(.active) {
+  color: var(--text-bright);
+  background: var(--tab-hover);
+}
+
+/* Clicking the selected tab does nothing, so it doesn't look clickable. */
+.tab.active {
+  background: var(--panel);
+  color: var(--text-bright);
+  box-shadow: inset 0 -2px var(--accent-dim);
+  cursor: default;
+}
+
+.tab:disabled {
+  color: #55555c;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-dim);
+  outline-offset: -2px;
+}
