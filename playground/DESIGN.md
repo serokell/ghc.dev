@@ -192,7 +192,8 @@ flag, named as `-ddump-to-file` would name the file
 | `driver/Playground.hs` | The driver: the GHC API, compiled to WebAssembly, behind JSFFI exports. |
 | `nix/` | The build scripts that `flake.nix` calls, one per derivation. |
 | `tests/smoke.mjs` | Boots each bundle in Node and checks loading, running and GHCi. |
-| `docs/wasm-notes.md` | What upstream provides, and what the first builds found. |
+| `playground/spec/` | The TLA+ model of the playground's concurrency. |
+| `playground/WONTFIX.md` | Browser and upstream problems that the playground doesn't fix. |
 
 ### GHC in the browser
 
@@ -207,6 +208,9 @@ linker, links the driver with the libraries it needs. The same dyld is
 the RTS linker for GHC's interpreter, so GHC loads the packages' `.so`
 files and runs bytecode in the same process. There's no `wasm-ld` and no
 external interpreter, and no `SharedArrayBuffer`, so no special headers.
+
+Older Safari can't run 9.14, and iOS can't run either compiler: see
+`WONTFIX.md`.
 
 Programs are compiled to bytecode and interpreted, as in GHCi. Native
 WebAssembly code would need the assembler and the linker, which are
@@ -328,7 +332,8 @@ that the Node smoke test runs the same code as the browser.
   is the same JSON in a file.
 - **Text is centred by its capitals and baseline** (`text-box: trim-both
   cap alphabetic`), where the browser supports it, rather than by
-  font-specific offsets.
+  font-specific offsets. Safari doesn't trim a notebook cell's editor,
+  which makes the cell taller (`WONTFIX.md`).
 
 ### The build
 
