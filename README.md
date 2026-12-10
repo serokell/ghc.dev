@@ -68,4 +68,5 @@ nix run .#lockHackage-9_12
 bundle in Node the way the browser does and checking loading, running and
 GHCi. To run it by hand for one:
 `node tests/smoke.mjs $(nix build .#wasmBundle-9_12-packages --print-out-paths)`.
-Notes on the WebAssembly side are in `docs/wasm-notes.md`.
+How the playground works is in `playground/DESIGN.md`, and what it
+doesn't fix is in `playground/WONTFIX.md`.
