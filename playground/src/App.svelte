@@ -1,0 +1,581 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { compilerLabel, fileNameProblem, isHaskellFile, moduleName, modulePath, newFileText, offsetOf, pathConflicts, type Compiler, type Inputs } from "./lib/compiler";
+  import { Checker } from "./lib/checker.svelte";
+  import { Runner } from "./lib/runner.svelte";
+  import { parseArgs, parseEnv } from "./lib/inputs";
+  import { WorkerCompiler } from "./lib/worker-client.svelte";
+  import * as storage from "./lib/storage";
+  import { defaultFlags, normalizeFlags, offeredFlags } from "./lib/ghc-flags";
+  import { encode, fromFile, toFile, type Shared } from "./lib/permalink";
+  import type { EditorModule, OutputTab, TrashedModule } from "./lib/types";
+  import EditorPanel from "./lib/EditorPanel.svelte";
+  import OutputPanel from "./lib/OutputPanel.svelte";
+  import Notebook from "./lib/Notebook.svelte";
+  import InputsPanel from "./lib/InputsPanel.svelte";
+  import CompilerPicker from "./lib/CompilerPicker.svelte";
+  import ProjectMenu from "./lib/ProjectMenu.svelte";
+
+  interface Props {
+    // The state from the link that opened the page, if any.
+    shared: Shared | null;
+    // Why the link that opened the page couldn't be read.
+    linkError: string | null;
+  }
+
+  // Read once: they are where the page starts.
+  const props: Props = $props();
+  // The commit the page was built from, which Nix passes in (flake.nix).
+  const commit: string = import.meta.env.VITE_COMMIT ?? "dev";
+  const { shared, linkError } = untrack(() => props);
+
+
+  const example = [
+    {
+      name: "Main.hs",
+      source: `module Main where
+
+import Shapes
+
+main :: IO ()
+main = do
+  name <- getLine
+  putStrLn ("Hello, " ++ name ++ "!")
+  print (map area shapes)
+  print (sum (map area shapes))
+`,
+    },
+    {
+      name: "Shapes.hs",
+      source: `module Shapes (Shape (..), area, shapes) where
+
+data Shape = Circle Double | Rect Double Double
+
+area :: Shape -> Double
+area (Circle r) = pi * r * r
+area (Rect w h) = w * h
+
+shapes :: [Shape]
+shapes = [Circle 1, Rect 2 3]
+`,
+    },
+  ];
+
+  const saved = storage.load();
+  // The compiler that the link asks for, or else the one picked last.
+  const compiler: Compiler = new WorkerCompiler(
+    new URL("./", document.baseURI),
+    shared?.compiler ?? saved.compiler ?? null,
+  );
+  let nextId = 0;
+  // A link replaces the modules, and the ones it replaces go to the trash,
+  // so that opening a link never loses work. Those the link has as well
+  // don't.
+  const replaced = shared
+    ? (saved.modules ?? [])
+        .map(({ name, source }, index) => ({ name, source, index }))
+        .filter((m) => !shared.modules.some((s) => s.name === m.name && s.source === m.source))
+    : [];
+  let modules = $state<EditorModule[]>(
+    (shared?.modules ?? (saved.modules?.length ? saved.modules : example)).map(({ name, source }) => ({
+      id: nextId++,
+      name,
+      source,
+    })),
+  );
+  let trash = $state<TrashedModule[]>(
+    [...replaced, ...(saved.trash ?? [])].map(({ name, source, index }) => ({ id: nextId++, name, source, index })),
+  );
+  let activeId = $state(0);
+  // What takes the editor's place, if anything (EditorPanel).
+  let editorView = $state<"editor" | "trash" | "inputs" | "info">("editor");
+  // Module Main's file, and whether it is in the editor, in view.
+  let main = $derived(modules.find((m) => moduleName(m.name) === "Main"));
+  let mainShown = $derived(
+    main !== undefined &&
+      (modules.find((m) => m.id === activeId) ?? modules[0]) === main &&
+      (editorView === "editor" || (editorView === "trash" && trash.length === 0) ||
+        (editorView === "info" && compiler.current === null)),
+  );
+
+  // A Haskell file's path and its module's name are kept in step, both
+  // ways, as GHC's parser reads the module's header: renaming the file
+  // renames the module in the header, and renaming the module in the
+  // header renames the file. A header that doesn't parse is left as it is.
+  // `synced` is each file's text when it was last brought in step; files
+  // that are being renamed are in `renaming`, and wait for that.
+  const synced = new Map<number, string>(modules.map((m) => [m.id, m.source]));
+  const renaming = new Set<number>();
+
+  // Files are told apart by id, not by path: two tabs may have the same
+  // path, or paths that conflict, and then the first is compiled and run
+  // and the others are left out, and shown as conflicting (by id, why).
+  let conflicts = $derived(
+    new Map([...pathConflicts(modules.map((m) => m.name))].map(([i, why]) => [modules[i].id, why])),
+  );
+
+  // Header to path: files whose text changed since they were in step take
+  // the path their header names, even if another file has it.
+  async function syncPaths() {
+    for (const module of [...modules]) {
+      const source = module.source;
+      if (!isHaskellFile(module.name) || renaming.has(module.id) || synced.get(module.id) === source) continue;
+      const header = await compiler.header(source);
+      synced.set(module.id, source);
+      if (module.source !== source || renaming.has(module.id) || !header.ok || !header.module) continue;
+      const path = modulePath(header.module.name, module.name);
+      if (path !== module.name && fileNameProblem(path) === null) module.name = path;
+    }
+  }
+
+  // Path to header: the module in the header takes the file's new name.
+  // The text may change while GHC parses it, and then it is parsed again.
+  async function renameInHeader(module: EditorModule) {
+    const name = module.name;
+    renaming.add(module.id);
+    try {
+      for (;;) {
+        const source = module.source;
+        const header = await compiler.header(source);
+        if (module.name !== name) return;
+        if (module.source !== source) continue;
+        const target = moduleName(name);
+        if (header.ok && header.module && target !== null && header.module.name !== target) {
+          const { start, end } = header.module;
+          module.source = source.slice(0, offsetOf(source, start)) + target + source.slice(offsetOf(source, end));
+        }
+        synced.set(module.id, module.source);
+        return;
+      }
+    } finally {
+      renaming.delete(module.id);
+    }
+  }
+  let stdin = $state(shared?.stdin ?? saved.stdin ?? "World");
+  // The arguments and the environment, as typed (lib/inputs.ts).
+  let argsText = $state(shared ? shared.args : (saved.args ?? ""));
+  let envText = $state(shared ? shared.env : (saved.env ?? ""));
+  let inputs = $derived<Inputs>({ stdin, args: parseArgs(argsText), env: parseEnv(envText).env });
+  // The notebook's cells, as typed. They are kept here, not only in the
+  // notebook, which doesn't exist until the modules first compile.
+  let notebookCells = $state<string[]>(shared?.notebook ?? []);
+  let vimMode = $state(saved.vim ?? false);
+  // The flags of every load (-ddump-*, -dsuppress-*): each dump is a tab of
+  // the Dumps tab. The draft is what its Flags page shows, until applied.
+  const savedFlags = normalizeFlags(shared?.flags ?? (Array.isArray(saved.flags) ? saved.flags : defaultFlags));
+  let ghcFlags = $state<string[]>(savedFlags);
+  let draftFlags = $state<string[]>([...savedFlags]);
+
+  function applyFlags(flags: string[]) {
+    ghcFlags = normalizeFlags(flags);
+    draftFlags = [...ghcFlags];
+    checker.now();
+  }
+
+  $effect(() => {
+    storage.save({
+      modules: modules.map(({ name, source }) => ({ name, source })),
+      trash: trash.map(({ name, source, index }) => ({ name, source, index })),
+      stdin,
+      args: argsText,
+      env: envText,
+      vim: vimMode,
+      compiler: compiler.current?.id ?? saved.compiler ?? null,
+      flags: ghcFlags,
+    });
+  });
+
+  // Sharing: a link with every input (the modules, the Inputs tab, the
+  // notebook's cells and the flags), copied to the clipboard. Where that isn't allowed, the link goes
+  // in the address bar instead, to copy from there.
+  // A note next to the button: the outcome of sharing, which fades, or why
+  // the link that opened the page couldn't be read, which stays.
+  let shareNote = $state<string | null>(linkError);
+  let shareNoteError = $state(linkError !== null);
+  let shareNoteTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function note(text: string) {
+    shareNote = text;
+    shareNoteError = false;
+    clearTimeout(shareNoteTimer);
+    shareNoteTimer = setTimeout(() => (shareNote = null), 4000);
+  }
+
+  // Every input, as a link or a file has it. Only once the compiler is
+  // known: the buttons wait for it.
+  function snapshot(): Shared {
+    return {
+      modules: modules.map(({ name, source }) => ({ name, source })),
+      stdin,
+      notebook: notebookCells,
+      compiler: compiler.current!.id,
+      args: argsText,
+      env: envText,
+      flags: ghcFlags,
+    };
+  }
+
+  // Saving: the same state as a JSON snapshot, to download.
+  function save() {
+    const url = URL.createObjectURL(new Blob([toFile(snapshot())], { type: "application/json" }));
+    Object.assign(document.createElement("a"), { href: url, download: "playground.json" }).click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Loading a JSON snapshot opens it as a link would: the page opens again
+  // with it, and the files it replaces go to the trash.
+  async function load(file: File) {
+    const loaded = fromFile(await file.text());
+    if (loaded instanceof Error) {
+      note(loaded.message);
+      shareNoteError = true;
+      return;
+    }
+    const fragment = await encode(loaded);
+    // Opening a link only changes the fragment, which reloads the page;
+    // the same fragment wouldn't, so then it is reloaded here.
+    if (location.hash === `#${fragment}`) location.reload();
+    else location.hash = fragment;
+  }
+
+  async function link(): Promise<string> {
+    return `${location.origin}${location.pathname}${location.search}#${await encode(snapshot())}`;
+  }
+
+  // For the menu: how long the link is, and how big the snapshot.
+  async function sizes() {
+    return { link: (await link()).length, snapshot: new Blob([toFile(snapshot())]).size };
+  }
+
+  async function share() {
+    const url = await link();
+    try {
+      await navigator.clipboard.writeText(url);
+      note("Link copied");
+    } catch {
+      // Not a change of page, so it doesn't fire hashchange.
+      history.replaceState(null, "", url);
+      note("Copy the link from the address bar");
+    }
+  }
+
+  // A link that asks for a compiler that isn't on offer opens with the
+  // default one, and says so.
+  $effect(() => {
+    if (compiler.current && compiler.missing !== null && compiler.missing === shared?.compiler) {
+      untrack(() => {
+        shareNote = `The link asks for a compiler that the playground no longer offers (${compiler.missing}). It opened with ${compilerLabel(compiler.current!)}.`;
+        shareNoteError = true;
+      });
+    }
+  });
+
+  // Switching compilers starts the new one with nothing loaded: the
+  // modules are checked again, and with that the program runs again and
+  // the notebook's cells are evaluated again.
+  function selectCompiler(id: string) {
+    compiler.select(id);
+    checker.forget();
+    checker.schedule();
+  }
+
+  const checker = new Checker(compiler, syncPaths, () => ({
+    modules: modules.filter((m) => !conflicts.has(m.id)).map(({ name, source }) => ({ name, source })),
+    flags: [...ghcFlags],
+  }));
+  const scheduleCheck = () => checker.schedule();
+  let result = $derived(checker.result);
+
+  // The notebook's tab opens with the first successful load, and stays open:
+  // while some module doesn't compile, the notebook is paused.
+  let notebookShown = $state(false);
+  $effect(() => {
+    if (result?.ok) notebookShown = true;
+  });
+
+  let outputTab = $state<OutputTab>("run");
+  const runner = new Runner(compiler, checker, () => inputs);
+
+  function run() {
+    outputTab = "run";
+    runner.run();
+  }
+
+  // Modules.
+  function changeSource(id: number, source: string) {
+    const module = modules.find((m) => m.id === id);
+    if (module && module.source !== source) {
+      module.source = source;
+      scheduleCheck();
+    }
+  }
+
+  function addModule(): number {
+    let n = 1;
+    while (modules.some((m) => m.name === `Module${n}.hs`)) n++;
+    const id = nextId++;
+    modules.push({ id, name: `Module${n}.hs`, source: newFileText(`Module${n}.hs`) });
+    synced.set(id, newFileText(`Module${n}.hs`));
+    activeId = id;
+    scheduleCheck();
+    return id;
+  }
+
+  // Closing a module moves it to the trash, the most recent first.
+  function closeModule(id: number) {
+    const index = modules.findIndex((m) => m.id === id);
+    const [module] = modules.splice(index, 1);
+    trash.unshift({ ...module, index });
+    if (activeId === id) activeId = modules[Math.max(0, index - 1)].id;
+    scheduleCheck();
+  }
+
+  // Always restores it, even if its path is taken (then it conflicts), so
+  // returns null: no reason it can't be.
+  function restoreModule(id: number): string | null {
+    const trashed = trash.find((m) => m.id === id)!;
+    trash.splice(trash.indexOf(trashed), 1);
+    const { index, ...module } = trashed;
+    modules.splice(Math.min(index, modules.length), 0, module);
+    synced.set(id, module.source);
+    activeId = id;
+    scheduleCheck();
+    return null;
+  }
+
+  function deleteModule(id: number) {
+    trash.splice(trash.findIndex((m) => m.id === id), 1);
+  }
+
+  // Returns why the name is not allowed, or null after renaming.
+  function renameModule(id: number, name: string): string | null {
+    const problem = fileNameProblem(name);
+    if (problem) return problem;
+    const module = modules.find((m) => m.id === id)!;
+    if (module.name !== name) {
+      const from = module.name;
+      module.name = name;
+      // A file as + made it is made anew: empty unless it is Haskell.
+      if (!isHaskellFile(name) && module.source === newFileText(from)) module.source = "";
+      if (isHaskellFile(name) && !isHaskellFile(from) && module.source === "") module.source = newFileText(name);
+      synced.set(id, module.source);
+      if (isHaskellFile(name)) renameInHeader(module).then(scheduleCheck);
+      else scheduleCheck();
+    }
+    return null;
+  }
+</script>
+
+<div class="app">
+  <header>
+    <span class="title">
+      <a class="home" href="/">The Glasgow Haskell Compiler</a>
+      <span class="subtitle">playground</span>
+    </span>
+    <span class="spacer"></span>
+    {#if shareNote}
+      <span class="share-note" class:error={shareNoteError} role="status">{shareNote}</span>
+    {/if}
+    <ProjectMenu ready={compiler.current !== null} {sizes} onlink={share} onsave={save} onload={load} />
+    {#if compiler.current}
+      <CompilerPicker
+        compilers={compiler.compilers}
+        current={compiler.current}
+        downloaded={compiler.downloaded}
+        onselect={selectCompiler}
+        onclear={() => compiler.clearDownloads()}
+      />
+    {/if}
+    <a class="source" href="https://github.com/serokell/ghc.dev" title="Source code">
+      <code><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943" /></svg>{commit}</code>
+    </a>
+  </header>
+
+  <main class="workspace">
+    <EditorPanel
+      {modules}
+      {trash}
+      {activeId}
+      status={checker.status}
+      progress={compiler.progress}
+      booting={compiler.booting}
+      bootFraction={compiler.bootFraction}
+      diagnostics={result?.diagnostics ?? []}
+      idents={result?.idents ?? {}}
+      checkedSources={checker.checkedSources}
+      compiledIn={checker.result?.ms ?? null}
+      {vimMode}
+      compiler={compiler.current}
+      {conflicts}
+      inputs={inputsTab}
+      highlight={(source) => compiler.highlight(source)}
+      busy={compiler.busy === "load"}
+      onstop={() => compiler.stop()}
+      onselect={(id) => (activeId = id)}
+      onadd={addModule}
+      onclose={closeModule}
+      onrestore={restoreModule}
+      ondelete={deleteModule}
+      onemptytrash={() => (trash = [])}
+      onrename={renameModule}
+      onchange={changeSource}
+      ontogglevim={() => (vimMode = !vimMode)}
+      bind:view={editorView}
+    />
+    <OutputPanel
+      {result}
+      runResult={runner.current}
+      onshowmain={mainShown || main === undefined ? null : () => ((editorView = "editor"), (activeId = main.id))}
+      onshowinputs={editorView === "inputs" ? null : () => (editorView = "inputs")}
+      runOutput={runner.output}
+      running={runner.running}
+      waiting={runner.waiting}
+      bind:picked={outputTab}
+      flags={ghcFlags}
+      bind:draftFlags
+      onapply={applyFlags}
+      flagStates={(selected) => compiler.flagStates([...offeredFlags], selected)}
+      file={(modules.find((m) => m.id === activeId) ?? modules[0])?.name ?? null}
+      notebook={notebookShown ? notebook : undefined}
+      onrun={run}
+      oninterrupt={() => runner.interrupt()}
+    />
+  </main>
+</div>
+
+{#snippet inputsTab()}
+  <InputsPanel bind:stdin bind:argsText bind:envText {vimMode} />
+{/snippet}
+
+{#snippet notebook()}
+  <Notebook
+    paused={!result?.ok}
+    active={outputTab === "notebook"}
+    session={compiler.session}
+    edits={checker.edits}
+    initial={notebookCells}
+    completions={result?.ok ? result.completions : null}
+    onchange={(inputs) => (notebookCells = inputs)}
+    onevaluate={(input, options) => compiler.ghci(input, inputs, options)}
+    onreset={() => compiler.reset()}
+  />
+{/snippet}
+
+<style>
+  .app {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    min-height: 56px;
+    padding: 10px 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+    /* The same as the header of the main page. */
+    background-color: #2b2155;
+    background-image: radial-gradient(55% 140% at 12% 0%, #4b2f8f, transparent),
+      radial-gradient(50% 130% at 90% 100%, #1d3f72, transparent);
+  }
+  /* The two parts of the title share a baseline, whatever their sizes. */
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+  }
+  .home {
+    color: var(--text-bright);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .subtitle {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .spacer {
+    flex-grow: 1;
+  }
+  /* The commit the page is built from, linking to the source; a button as
+     the menus are (ProjectMenu, CompilerPicker). */
+  .source {
+    height: 30px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    /* Dim, logo and all, as the compiler picker's "+ packages", until
+       hovered. */
+    color: var(--text-dim);
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .source:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-bright);
+  }
+  /* Its box trimmed to the digits (cap height to baseline), so that they
+     are centred in the button. */
+  .source code {
+    font-size: inherit;
+    text-box: trim-both cap alphabetic;
+  }
+  /* In the line of the hash, centred on its digits: the cap height. */
+  .source svg {
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    vertical-align: calc((1cap - 14px) / 2);
+    fill: currentColor;
+  }
+  /* Neutral, like the rest of the header: a colour would clash with its
+     gradient. An error is set on a dark pill, where its red reads. */
+  .share-note {
+    font-size: 13px;
+    color: var(--text-bright);
+  }
+  .share-note.error {
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--error);
+  }
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  /* On narrow screens the panels stack, and the page scrolls. */
+  @media (max-width: 900px) {
+    .app {
+      height: auto;
+    }
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-auto-rows: auto;
+    }
+    .workspace > :global(.editor-panel) {
+      height: 60vh;
+    }
+    .workspace > :global(.output-panel) {
+      height: 60vh;
+    }
+  }
+</style>
