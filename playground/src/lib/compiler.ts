@@ -10,21 +10,56 @@ export interface Module {
   source: string;
 }
 
+// A file name's extension: what follows the last `.` of its last path
+// component ("Data/Shape.hs-boot" -> "hs-boot"); null if there is no `.`.
+export function extension(name: string): string | null {
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot < 0 ? null : base.slice(dot + 1);
+}
+
+// The file name without its extension ("Data/Shape.hs" -> "Data/Shape").
+export function stem(name: string): string {
+  const ext = extension(name);
+  return ext === null ? name : name.slice(0, -ext.length - 1);
+}
+
 // Whether a file is a Haskell module, for GHC; other files are only there
-// for the program to read.
+// for the program to read. boot-core.mjs and the driver tell them apart
+// the same way.
+const haskellExtensions = ["hs", "hs-boot"];
 export function isHaskellFile(name: string): boolean {
-  return /\.hs(-boot)?$/.test(name);
+  return haskellExtensions.includes(extension(name) ?? "");
+}
+
+// A path as a visitor types it, made plain: no empty or `.` components,
+// and `..` takes the one before it away. Any name is allowed; "" if
+// nothing is left of it.
+export function normalizePath(name: string): string {
+  const parts: string[] = [];
+  for (const part of name.trim().split("/")) {
+    if (part === "..") parts.pop();
+    else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return parts.join("/");
 }
 
 // The module a Haskell file holds, as its path says ("Data/Shape.hs" ->
-// "Data.Shape"); null for another file.
+// "Data.Shape"); null for another file, or one whose path doesn't spell a
+// module's name ("data/shape.hs"). The driver (pathModule) has it the same
+// way: a file whose path spells its module's name is loaded by that name, so
+// GHC checks that it holds that module, as in a Cabal package; another file
+// is loaded by its path, and may hold any module.
 export function moduleName(name: string): string | null {
-  return isHaskellFile(name) ? name.replace(/\.hs(-boot)?$/, "").replaceAll("/", ".") : null;
+  if (!isHaskellFile(name)) return null;
+  const parts = stem(name).split("/");
+  return parts.every((part) => /^[\p{Lu}\p{Lt}][\p{L}\p{N}_']*$/u.test(part)) ? parts.join(".") : null;
 }
 
-// The path of a module's file, of the kind `like` is (.hs or .hs-boot).
+// The path of a module's file, with the extension that `like` has (.hs or
+// .hs-boot).
 export function modulePath(module: string, like: string): string {
-  return module.replaceAll(".", "/") + (like.endsWith(".hs-boot") ? ".hs-boot" : ".hs");
+  return `${module.replaceAll(".", "/")}.${extension(like)}`;
 }
 
 // What a new file starts with: a module header if it is Haskell, else
@@ -90,20 +125,6 @@ export function pathConflicts(names: string[]): Map<number, string> {
     }
   });
   return conflicts;
-}
-
-// Why a file name isn't allowed, or null if it is. A Haskell file's name is
-// its module's; another file's is a path of plain names, with no `.` or
-// `..` among them.
-export function fileNameProblem(name: string): string | null {
-  if (isHaskellFile(name)) {
-    return /^[A-Z][\w']*(\/[A-Z][\w']*)*\.hs(-boot)?$/.test(name)
-      ? null
-      : "A module file name looks like Main.hs, Data/Shape.hs or Shape.hs-boot.";
-  }
-  return name.split("/").every((part) => /^[\w.-]+$/.test(part) && part !== "." && part !== "..")
-    ? null
-    : "A file name looks like input.txt or data/words.txt: letters, digits, _, - and . between slashes.";
 }
 
 // An error or warning, as GHC reports it: the driver takes these from the

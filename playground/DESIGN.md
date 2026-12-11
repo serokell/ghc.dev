@@ -52,14 +52,19 @@ storage (a private window), it works the same, and forgets.
 The editor shows one file at a time, in tabs.
 
 - **Files.** `+` adds a file. Double-clicking a tab renames it, and `×`
-  closes it, into the trash. A file is a Haskell module if its name ends in
-  `.hs` or `.hs-boot`; the folders in its path are the module's
-  (`Data/Shape.hs` is `Data.Shape`). Any other file (`input.txt`) is there
-  for the program to read, at that path.
-- **The file's name and the module's name stay in step**, both ways:
-  renaming `Shapes.hs` to `Geometry.hs` renames the module in its header,
-  and renaming the module in the header renames the file. A header that
-  doesn't parse is left as it is.
+  closes it, into the trash. Any name will do. A file is a Haskell module if
+  its name ends in `.hs` or `.hs-boot`. Any other file (`input.txt`) is
+  there for the program to read, at that path.
+- **Module paths, as in a Cabal package.** A path that spells a module's
+  name (`Data/Shape.hs` is `Data.Shape`) must hold that module: GHC finds
+  it by that name and reports a header that names another
+  (GHC-28623). A path that doesn't (`main.hs`, `lib/shape.hs`) may hold any
+  module, as with `ghc main.hs lib/shape.hs`.
+- **The file's name and the module's name stay in step**, both ways, when
+  the path spells a module's name: renaming `Shapes.hs` to `Geometry.hs`
+  renames the module in its header, and renaming the module in the header
+  renames the file. A path that doesn't, and a header that doesn't parse,
+  are left as they are.
 - **Conflicts.** Two files with the same path, or paths that conflict, are
   allowed: the first is compiled, the others are shown as conflicting and
   left out until renamed.

@@ -425,6 +425,27 @@ await test("modules in folders and .hs-boot files load", async () => {
   assert.equal((await ghc.run("")).stdout, "4\n");
 });
 
+await test("a file whose path spells a module's name must hold that module; another, any", async () => {
+  // As in a Cabal package: Data/Shape.hs is Data.Shape, found by searching.
+  const wrong = await ghc.load([
+    { name: "Main.hs", source: "import Data.Shape\nmain :: IO ()\nmain = print sides\n" },
+    { name: "Data/Shape.hs", source: "module Data.Other where\nsides :: Int\nsides = 4\n" },
+  ]);
+  assert.equal(wrong.ok, false);
+  assert.deepEqual(wrong.diagnostics.map((d) => [d.file, d.code]), [["Data/Shape.hs", 28623]]);
+  assert.match(wrong.messages, /File name does not match module name/);
+  // As with `ghc main.hs data/shape.hs`: a path that spells no module's
+  // name may hold any module, and so may its .hs-boot file.
+  const free = await ghc.load([
+    { name: "main.hs", source: "import Data.Shape\nmain :: IO ()\nmain = print sides\n" },
+    { name: "data/shape.hs", source: "module Data.Shape where\nimport {-# SOURCE #-} Data.Square (square)\nunit, sides :: Int\nunit = 1\nsides = square\n" },
+    { name: "data/square.hs-boot", source: "module Data.Square where\nsquare :: Int\n" },
+    { name: "data/square.hs", source: "module Data.Square where\nimport Data.Shape (unit)\nsquare :: Int\nsquare = 4 * unit\n" },
+  ]);
+  assert.equal(free.ok, true, free.messages);
+  assert.equal((await ghc.run("")).stdout, "4\n");
+});
+
 await test("a program can use containers", async () => {
   const r = await ghc.load(main("import qualified Data.Map as M\nmain :: IO ()\nmain = print (M.toList (M.fromListWith (+) [(1, 1), (2, 1), (1, 1 :: Int)]))\n"));
   assert.equal(r.ok, true, r.messages);

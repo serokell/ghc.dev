@@ -220,6 +220,7 @@ export async function bootGhc({ shim, dyld, rootfs, hsLibDir, onOutput, onProgra
       for (const { name, source } of modules) {
         writeFile([...workDir, ...name.split("/")], source);
       }
+      // As isHaskellFile (lib/compiler.ts) has it: .hs and .hs-boot.
       const haskell = modules.filter((m) => /\.hs(-boot)?$/.test(m.name));
       return JSON.parse(await driver.ghcLoad(haskell.map((m) => m.name).join("\n"), flags.join("\n")));
     },

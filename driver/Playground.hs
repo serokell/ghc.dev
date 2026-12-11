@@ -21,7 +21,7 @@ import Control.Concurrent.MVar
 import Control.Exception
 import Control.Monad
 import Control.Monad.IO.Class
-import Data.Char (isSpace, ord)
+import Data.Char (isAlphaNum, isSpace, isUpper, ord)
 import Data.Data (Data, cast, gmapQ, gmapQi, tyConName, typeOf, typeRepTyCon)
 import Data.Foldable (toList)
 import Data.Function (on)
@@ -260,7 +260,16 @@ ghcLoad filesJS flagsJS = fmap (toJSString . render) $ withState $ \st -> do
   ((owner, (ok, hasMain, context, completions)), messages, cap) <- capturing $ inSession st $ do
     resetInteractive
     (ok, owner) <- withFlags extra $ handleSourceError (\e -> printException e >> pure Failed) $ do
-      targets <- mapM (\f -> guessTarget f Nothing Nothing) sources
+      -- A file whose path spells a module's name (Data/Shape.hs) is a
+      -- target by that name, and GHC finds it by searching, as in a Cabal
+      -- package: so it reports a file that holds another module (GHC-28623).
+      -- Any other file (main.hs, scratch.hs) is a target by its path, and
+      -- may hold any module, as with `ghc main.hs`.
+      targets <- forM sources $ \f -> do
+        target <- guessTarget f Nothing Nothing
+        pure $ case pathModule f of
+          Just m -> target { targetId = TargetModule (mkModuleName m) }
+          Nothing -> target
       setTargets targets
       load LoadAllTargets
     (,) owner <$> case ok of
@@ -313,6 +322,23 @@ ghcLoad filesJS flagsJS = fmap (toJSString . render) $ withState $ \st -> do
       let base = fromMaybe prefix (stripPrefix "./" prefix)
       in fromMaybe base (listToMaybe [f | f <- sources, f == base ++ "hs"])
     nubOrd = foldr (\x seen -> x : filter (/= x) seen) []
+
+-- The module a Haskell file's path spells ("Data/Shape.hs" -> "Data.Shape"),
+-- if it spells one ("data/shape.hs" doesn't). As moduleName in
+-- playground/src/lib/compiler.ts has it, and with GHC's own test of a
+-- module name's components (looksLikeModuleName).
+pathModule :: FilePath -> Maybe String
+pathModule path = do
+  stem <- reverse <$> stripPrefix (reverse ".hs") (reverse path)
+  let parts = components stem
+  guard (all conId parts)
+  pure (concat (intersperse "." parts))
+  where
+    components s = case break (== '/') s of
+      (part, _ : rest) -> part : components rest
+      (part, []) -> [part]
+    conId (c : cs) = isUpper c && all (\x -> isAlphaNum x || x == '_' || x == '\'') cs
+    conId [] = False
 
 -- What the notebook completes, as GHCi's Tab does (ghciCompleteWord in
 -- ghc/GHCi/UI.hs): the names in scope after the load; and the modules that
