@@ -2,7 +2,7 @@
   import { onMount, tick, type Snippet } from "svelte";
   import Editor from "./Editor.svelte";
   import CompilerInfo from "./CompilerInfo.svelte";
-  import { shortVersion, type CompilerInfo as Info, type Diagnostic, type Highlights, type Ident } from "./compiler";
+  import { isHaskellFile, shortVersion, stem, type CompilerInfo as Info, type Diagnostic, type Highlights, type Ident } from "./compiler";
   import type { CompileStatus, EditorModule, TrashedModule } from "./types";
   import { onTabMove, type TabMove } from "./vim";
 
@@ -45,7 +45,7 @@
     onrestore: (id: number) => string | null;
     ondelete: (id: number) => void;
     onemptytrash: () => void;
-    onrename: (id: number, name: string) => string | null;
+    onrename: (id: number, name: string) => void;
     onchange: (id: number, source: string) => void;
     ontogglevim: () => void;
     // What takes the editor's place, if anything: the trash, the inputs or
@@ -89,27 +89,21 @@
   // Renaming a tab in place.
   let renamingId = $state<number | null>(null);
   let draftName = $state("");
-  let renameError = $state<string | null>(null);
   let renameInput = $state<HTMLInputElement>();
 
   async function startRename(id: number) {
     renamingId = id;
     draftName = modules.find((m) => m.id === id)?.name ?? "";
-    renameError = null;
     await tick();
     renameInput?.focus();
-    renameInput?.setSelectionRange(0, draftName.replace(/\.hs(-boot)?$/, "").length);
+    // The name without its extension, if it is Haskell.
+    renameInput?.setSelectionRange(0, isHaskellFile(draftName) ? stem(draftName).length : draftName.length);
   }
 
   function commitRename() {
     if (renamingId === null) return;
-    const error = onrename(renamingId, draftName.trim());
-    if (error) {
-      renameError = error;
-      renameInput?.focus();
-    } else {
-      renamingId = null;
-    }
+    onrename(renamingId, draftName);
+    renamingId = null;
   }
 
   function renameKeydown(event: KeyboardEvent) {
@@ -184,7 +178,6 @@
             onkeydown={renameKeydown}
             onblur={commitRename}
             aria-label="Module file name"
-            aria-invalid={renameError !== null}
             size={Math.max(draftName.length, 8)}
             spellcheck="false"
           />
@@ -268,9 +261,6 @@
       </button>
     {/if}
   </div>
-  {#if renameError}
-    <div class="rename-error" role="alert">{renameError}</div>
-  {/if}
 
   <div class="editor-area" class:hidden={!editorShown}>
     <Editor
@@ -555,16 +545,6 @@
     border-radius: 3px;
     padding: 2px 6px;
     outline: none;
-  }
-  .rename input[aria-invalid="true"] {
-    border-color: var(--error);
-  }
-  .rename-error {
-    padding: 6px 14px;
-    font-size: 12px;
-    color: var(--error);
-    background: rgba(242, 139, 130, 0.06);
-    border-bottom: 1px solid var(--border);
   }
 
   .status-bar {

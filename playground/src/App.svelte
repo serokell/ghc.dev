@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { compilerLabel, fileNameProblem, isHaskellFile, moduleName, modulePath, newFileText, offsetOf, pathConflicts, type Compiler, type Inputs } from "./lib/compiler";
+  import { compilerLabel, isHaskellFile, moduleName, modulePath, newFileText, normalizePath, offsetOf, pathConflicts, type Compiler, type Inputs } from "./lib/compiler";
   import { Checker } from "./lib/checker.svelte";
   import { Runner } from "./lib/runner.svelte";
   import { parseArgs, parseEnv } from "./lib/inputs";
@@ -101,11 +101,14 @@ shapes = [Circle 1, Rect 2 3]
   // A Haskell file's path and its module's name are kept in step, both
   // ways, as GHC's parser reads the module's header: renaming the file
   // renames the module in the header, and renaming the module in the
-  // header renames the file. A header that doesn't parse is left as it is.
-  // `synced` is each file's text when it was last brought in step; files
-  // that are being renamed are in `renaming`, and wait for that.
+  // header renames the file. Only a file whose path spells a module's name
+  // (Data/Shape.hs) is kept in step; one whose path doesn't (data/shape.hs,
+  // main.hs) and its header are left alone, both ways, and so is a header
+  // that doesn't parse. `synced` is each file's text when it was last
+  // brought in step. `renaming` has, for each file whose header is being
+  // renamed, the renaming; a check waits for them all.
   const synced = new Map<number, string>(modules.map((m) => [m.id, m.source]));
-  const renaming = new Set<number>();
+  const renaming = new Map<number, Promise<void>>();
 
   // Files are told apart by id, not by path: two tabs may have the same
   // path, or paths that conflict, and then the first is compiled and run
@@ -116,39 +119,44 @@ shapes = [Circle 1, Rect 2 3]
 
   // Header to path: files whose text changed since they were in step take
   // the path their header names, even if another file has it.
+  // A file renamed or edited while GHC parses its header is left for the
+  // next check.
   async function syncPaths() {
+    await Promise.all(renaming.values());
     for (const module of [...modules]) {
-      const source = module.source;
-      if (!isHaskellFile(module.name) || renaming.has(module.id) || synced.get(module.id) === source) continue;
+      const { name, source } = module;
+      if (moduleName(name) === null || renaming.has(module.id) || synced.get(module.id) === source) continue;
       const header = await compiler.header(source);
       synced.set(module.id, source);
-      if (module.source !== source || renaming.has(module.id) || !header.ok || !header.module) continue;
-      const path = modulePath(header.module.name, module.name);
-      if (path !== module.name && fileNameProblem(path) === null) module.name = path;
+      if (module.name !== name || module.source !== source || renaming.has(module.id) || !header.ok || !header.module) continue;
+      const path = modulePath(header.module.name, name);
+      if (path !== name) module.name = path;
     }
   }
 
   // Path to header: the module in the header takes the file's new name.
+  // A later renaming of the same file takes the place of this one.
+  function renameInHeader(module: EditorModule) {
+    const renamed: Promise<void> = headerTakesName(module, module.name).finally(() => {
+      if (renaming.get(module.id) === renamed) renaming.delete(module.id);
+    });
+    renaming.set(module.id, renamed);
+  }
+
   // The text may change while GHC parses it, and then it is parsed again.
-  async function renameInHeader(module: EditorModule) {
-    const name = module.name;
-    renaming.add(module.id);
-    try {
-      for (;;) {
-        const source = module.source;
-        const header = await compiler.header(source);
-        if (module.name !== name) return;
-        if (module.source !== source) continue;
-        const target = moduleName(name);
-        if (header.ok && header.module && target !== null && header.module.name !== target) {
-          const { start, end } = header.module;
-          module.source = source.slice(0, offsetOf(source, start)) + target + source.slice(offsetOf(source, end));
-        }
-        synced.set(module.id, module.source);
-        return;
+  async function headerTakesName(module: EditorModule, name: string) {
+    for (;;) {
+      const source = module.source;
+      const header = await compiler.header(source);
+      if (module.name !== name) return;
+      if (module.source !== source) continue;
+      const target = moduleName(name);
+      if (header.ok && header.module && target !== null && header.module.name !== target) {
+        const { start, end } = header.module;
+        module.source = source.slice(0, offsetOf(source, start)) + target + source.slice(offsetOf(source, end));
       }
-    } finally {
-      renaming.delete(module.id);
+      synced.set(module.id, module.source);
+      return;
     }
   }
   let stdin = $state(shared?.stdin ?? saved.stdin ?? "World");
@@ -347,22 +355,22 @@ shapes = [Circle 1, Rect 2 3]
     trash.splice(trash.findIndex((m) => m.id === id), 1);
   }
 
-  // Returns why the name is not allowed, or null after renaming.
-  function renameModule(id: number, name: string): string | null {
-    const problem = fileNameProblem(name);
-    if (problem) return problem;
+  // Any name will do; it is made plain (normalizePath), and one that comes
+  // to nothing leaves the name as it was.
+  function renameModule(id: number, typed: string) {
+    const name = normalizePath(typed);
     const module = modules.find((m) => m.id === id)!;
-    if (module.name !== name) {
+    if (name !== "" && module.name !== name) {
       const from = module.name;
       module.name = name;
       // A file as + made it is made anew: empty unless it is Haskell.
       if (!isHaskellFile(name) && module.source === newFileText(from)) module.source = "";
       if (isHaskellFile(name) && !isHaskellFile(from) && module.source === "") module.source = newFileText(name);
       synced.set(id, module.source);
-      if (isHaskellFile(name)) renameInHeader(module).then(scheduleCheck);
-      else scheduleCheck();
+      // The check, due now, waits for the header to take the name.
+      if (isHaskellFile(name)) renameInHeader(module);
+      scheduleCheck();
     }
-    return null;
   }
 </script>
 
