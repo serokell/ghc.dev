@@ -3,6 +3,7 @@
   import Editor from "./Editor.svelte";
   import CompilerInfo from "./CompilerInfo.svelte";
   import { isHaskellFile, shortVersion, stem, type CompilerInfo as Info, type Diagnostic, type Highlights, type Ident } from "./compiler";
+  import { sentences } from "./text";
   import type { CompileStatus, EditorModule, TrashedModule } from "./types";
   import { onTabMove, type TabMove } from "./vim";
 
@@ -153,6 +154,12 @@
     }
   }
 
+  // A tab's tooltip: why it conflicts, if it does, and how to rename it.
+  function tabTitle(id: number): string {
+    const why = conflicts.get(id) ?? null;
+    return sentences([why, why && "It isn't compiled", "Double-click to rename"]).filter((part) => part !== null).join(" ");
+  }
+
   function lineCount(source: string): string {
     const n = source.trimEnd().split("\n").length;
     return n === 1 ? "1 line" : `${n} lines`;
@@ -189,9 +196,7 @@
           class="tab-group"
           class:active={editorShown && module.id === active.id}
           class:conflict={conflicts.has(module.id)}
-          title={conflicts.has(module.id)
-            ? `${conflicts.get(module.id)} It isn't compiled. Double-click to rename.`
-            : "Double-click to rename"}
+          title={tabTitle(module.id)}
           onclick={() => select(module.id)}
           ondblclick={() => startRename(module.id)}
         >
@@ -286,7 +291,7 @@
 
   {#if trashShown}
     <div class="trash">
-      <p class="trash-note">Closed modules are kept here, and aren't compiled.</p>
+      <p class="trash-note">Closed modules are kept here, and aren't compiled</p>
       <ul>
         {#each trash as module (module.id)}
           <li>

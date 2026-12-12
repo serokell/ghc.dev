@@ -246,11 +246,11 @@
           {:else if running}
             Running… <button class="interrupt" onclick={oninterrupt}>Interrupt</button>
           {:else if runResult}
-            Exited with code {runResult.exitCode} in {(runResult.ms / 1000).toFixed(2)} s.
+            Exited with code {runResult.exitCode} in {(runResult.ms / 1000).toFixed(2)} s
             <button class="interrupt" onclick={onrun}>Run again</button>
           {/if}
           {#if shownRun && shownRun.omitted > 0}
-            {shownRun.omitted.toLocaleString("en")} characters discarded.
+            {shownRun.omitted.toLocaleString("en")} characters discarded
           {/if}
         </div>
       {/if}

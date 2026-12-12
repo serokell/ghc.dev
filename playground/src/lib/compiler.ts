@@ -105,8 +105,9 @@ export function offsetOf(text: string, { line, column }: Position): number {
 
 // Files whose paths conflict with an earlier file's, by index, and why:
 // the same path, or one that would make a file a folder too (`a` and
-// `a/input.txt`). The earlier file is the one compiled and run; the later
-// ones are left out, so they don't conflict with any others.
+// `a/input.txt`), without a period (sentences, lib/text.ts). The earlier
+// file is the one compiled and run; the later ones are left out, so they
+// don't conflict with any others.
 export function pathConflicts(names: string[]): Map<number, string> {
   const conflicts = new Map<number, string>();
   names.forEach((name, i) => {
@@ -114,9 +115,9 @@ export function pathConflicts(names: string[]): Map<number, string> {
       if (conflicts.has(j)) continue;
       const other = names[j];
       const why =
-        other === name ? `An earlier tab is also ${name}.`
-        : other.startsWith(`${name}/`) ? `An earlier tab, ${other}, makes ${name} a folder.`
-        : name.startsWith(`${other}/`) ? `An earlier tab, ${other}, is a file, so it can't be a folder.`
+        other === name ? `An earlier tab is also ${name}`
+        : other.startsWith(`${name}/`) ? `An earlier tab, ${other}, makes ${name} a folder`
+        : name.startsWith(`${other}/`) ? `An earlier tab, ${other}, is a file, so it can't be a folder`
         : null;
       if (why) {
         conflicts.set(i, why);

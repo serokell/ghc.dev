@@ -44,7 +44,7 @@
   <p id="env-left-out" class="hidden">
     {#if leftOut.length > 0}
       {leftOut.length === 1 ? `Line ${leftOut[0]} isn't` : `Lines ${leftOut.slice(0, -1).join(", ")} and ${leftOut.at(-1)} aren't`}
-      in the form NAME=value, so {leftOut.length === 1 ? "it is" : "they are"} left out.
+      in the form NAME=value, so {leftOut.length === 1 ? "it is" : "they are"} left out
     {/if}
   </p>
 </div>
