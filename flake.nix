@@ -178,11 +178,19 @@
           runHook postInstall
         '';
       };
+      # nix run .#deploy, with the bucket and distribution that
+      # deployment/main.nix outputs as CDN_BUCKET and CDN_DISTRIBUTION_ID.
+      deploy = pkgs.writeShellApplication {
+        name = "ghc-dev-deploy";
+        runtimeInputs = [ pkgs.awscli2 ];
+        runtimeEnv.SITE = "${self.packages.${system}.ghc-dev}/out";
+        text = builtins.readFile ./deployment/deploy.sh;
+      };
     in
     {
       packages.${system} = {
         ghc-dev-webgen = haskellPackages.ghc-dev-webgen;
-        inherit playground wasmBundle;
+        inherit playground wasmBundle deploy;
         # The model of the playground's concurrency, typeset by TLATeX. In
         # landscape, as its longest lines don't fit the width of a page.
         playground-spec-pdf =
@@ -276,6 +284,8 @@
 
       # nix run .#tf-plan
       # nix run .#tf-apply
-      apps.${system} = tfLib.mkApps [ "plan" "apply" ];
+      apps.${system} = tfLib.mkApps [ "plan" "apply" ] // {
+        deploy = { type = "app"; program = lib.getExe deploy; };
+      };
     };
 }

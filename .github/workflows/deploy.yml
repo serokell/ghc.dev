@@ -1,7 +1,6 @@
 name: deploy
 on: push
 env:
-  NIX_PATH: "nixpkgs=channel:nixos-unstable"
   CDN_DISTRIBUTION_ID: "E37J93462NMI5V"
   CDN_BUCKET: "s3://ghc.dev-prod"
 # One run at a time on each branch, so that the last push deploys last: two
@@ -16,21 +15,9 @@ jobs:
     runs-on: [self-hosted, nix]
     steps:
       - uses: actions/checkout@v4
+      # The site, and the script that uploads it (deployment/deploy.sh).
       - name: build
-        run: nix build
+        run: nix build --no-link .#deploy
       - name: deploy
         if: github.ref_name == 'master'
-        # The playground's files that are named by their content's hash
-        # (scripts, compilers, their runtime and the list of them) never
-        # change, so browsers keep them without asking again; its page, which
-        # names them, they ask about each time, and it goes up after them.
-        run: |
-          nix-shell -p awscli2 --run "aws s3 cp result/out/playground $CDN_BUCKET/playground/ --recursive \
-            --exclude '*' --include 'assets/*' --include 'rootfs-*.tgz' --include 'wasm-*/*' --include 'bundles-*.json' \
-            --cache-control 'public, max-age=31536000, immutable'"
-          nix-shell -p awscli2 --run "aws s3 cp result/out/playground $CDN_BUCKET/playground/ --recursive \
-            --exclude 'assets/*' --exclude 'rootfs-*.tgz' --exclude 'wasm-*/*' --exclude 'bundles-*.json' \
-            --cache-control 'no-cache'"
-          nix-shell -p awscli2 --run "aws s3 cp result/out $CDN_BUCKET/ --recursive --exclude 'playground/*'"
-          echo +++ Invalidating cache
-          nix-shell -p awscli2 --run "aws cloudfront create-invalidation --distribution-id $CDN_DISTRIBUTION_ID --paths '/*'"
+        run: nix run .#deploy
