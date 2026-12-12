@@ -117,7 +117,7 @@
           driver = runScript "ghc-playground-driver-${ghc}" {
             inputs = [ wasm ];
             script = ./nix/build-driver.sh;
-            args = "--src ${./driver}";
+            args = "--src ${./playground/driver}";
           };
           hackage = runScript "ghc-playground-hackage-${ghc}" {
             inputs = [ wasm pkgs.cpio pkgs.python3 ];
@@ -168,7 +168,7 @@
       playground = pkgs.buildNpmPackage {
         pname = "ghc-dev-playground";
         version = "0.1.0";
-        src = ./playground;
+        src = ./playground/frontend;
         npmDepsHash = "sha256-WGKpuJNtis/HZ7wV+noU+LY3qqeY356v1/rSzD0+nng=";
         # The commit the page shows in its header.
         VITE_COMMIT = self.shortRev or self.dirtyShortRev or "dev";
@@ -245,8 +245,8 @@
             # is, stripping its types.
             fileset = lib.fileset.unions [
               ./tests/smoke.mjs
-              ./playground/src/wasm/boot-core.mjs
-              ./playground/src/lib/ghc-flags.ts
+              ./playground/frontend/src/wasm/boot-core.mjs
+              ./playground/frontend/src/lib/ghc-flags.ts
             ];
           };
         in

@@ -6,7 +6,7 @@
 -- to /tmp/run: stdin, args and env (withInputs). /tmp/run/stdout and /tmp/run/stderr are devices that pass
 -- the program's output on to the worker as it is written (boot-core.mjs),
 -- so it isn't in the results. Results are JSON, in the shapes of
--- playground/src/lib/compiler.ts.
+-- frontend/src/lib/compiler.ts.
 --
 -- It builds with GHC 9.14 and 9.12; CPP covers where their APIs differ.
 
@@ -325,7 +325,7 @@ ghcLoad filesJS flagsJS = fmap (toJSString . render) $ withState $ \st -> do
 
 -- The module a Haskell file's path spells ("Data/Shape.hs" -> "Data.Shape"),
 -- if it spells one ("data/shape.hs" doesn't). As moduleName in
--- playground/src/lib/compiler.ts has it, and with GHC's own test of a
+-- frontend/src/lib/compiler.ts has it, and with GHC's own test of a
 -- module name's components (looksLikeModuleName).
 pathModule :: FilePath -> Maybe String
 pathModule path = do
