@@ -37,7 +37,7 @@ export async function decode(fragment: string): Promise<Shared | Error | null> {
   const match = /^(v\d+)\.(.*)$/s.exec(fragment);
   if (!match) return null;
   const [, v, payload] = match;
-  if (v !== version) return new Error(`The link is from another version of the playground (format ${v}).`);
+  if (v !== version) return new Error(`The link is from another version of the playground (format ${v})`);
   try {
     const json = await pipe(fromBase64Url(payload), new DecompressionStream("deflate-raw"));
     const shared = check(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(json)));
@@ -45,7 +45,7 @@ export async function decode(fragment: string): Promise<Shared | Error | null> {
   } catch {
     // Damaged; reported below.
   }
-  return new Error("The link is damaged: it may have been cut short when it was copied.");
+  return new Error("The link is damaged: it may have been cut short when it was copied");
 }
 
 // The state as a JSON snapshot, and back.
@@ -58,16 +58,16 @@ export function fromFile(text: string): Shared | Error {
   try {
     value = JSON.parse(text);
   } catch {
-    return new Error("The file isn't JSON.");
+    return new Error("The file isn't JSON");
   }
-  if (typeof value !== "object" || value === null) return new Error("The file isn't a JSON snapshot.");
+  if (typeof value !== "object" || value === null) return new Error("The file isn't a JSON snapshot");
   const { format, ...rest } = value as { format?: unknown };
   if (format !== version) {
     return new Error(typeof format === "string"
-      ? `The JSON snapshot is from another version of the playground (format ${format}).`
-      : "The file isn't a JSON snapshot.");
+      ? `The JSON snapshot is from another version of the playground (format ${format})`
+      : "The file isn't a JSON snapshot");
   }
-  return check(rest) ?? new Error("The JSON snapshot is damaged.");
+  return check(rest) ?? new Error("The JSON snapshot is damaged");
 }
 
 function check(value: unknown): Shared | null {
