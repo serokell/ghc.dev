@@ -4,6 +4,12 @@ env:
   NIX_PATH: "nixpkgs=channel:nixos-unstable"
   CDN_DISTRIBUTION_ID: "E37J93462NMI5V"
   CDN_BUCKET: "s3://ghc.dev-prod"
+# One run at a time on each branch, so that the last push deploys last: two
+# runs at once can upload in either order. A newer push waiting replaces an
+# older one that hasn't started, and one in progress runs to the end.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   deploy_to_AWS:
