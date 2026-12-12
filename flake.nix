@@ -159,7 +159,7 @@
         script = ./nix/combine-bundles.sh;
         args = lib.escapeShellArgs (map (c: bundles.${c.id}) compilers);
       };
-      tfConfigAst = terranix.lib.terranixConfigurationAst {
+      tfConfigAst = terranix.lib.terranixConfiguration {
         inherit system pkgs;
         modules = [ ./deployment/main.nix ];
       };
@@ -189,6 +189,7 @@
     in
     {
       packages.${system} = {
+        default = self.packages.${system}.ghc-dev;
         ghc-dev-webgen = haskellPackages.ghc-dev-webgen;
         inherit playground wasmBundle deploy;
         # The model of the playground's concurrency, typeset by TLATeX. In
@@ -269,23 +270,25 @@
             touch "$out"
           '';
         };
-      defaultPackage.${system} = self.packages.${system}.ghc-dev;
-      devShell.${system} = pkgs.mkShell {
+      devShells.${system}.default = pkgs.mkShell {
         buildInputs = [
           (haskellPackages.ghcWithPackages(p: p.ghc-dev-webgen.getCabalDeps.executableHaskellDepends))
-          haskellPackages.ghc-dev-webgen.getCabalDeps.executableToolDepends
           haskellPackages.hie-bios
           haskellPackages.haskell-language-server
           haskellPackages.cabal-install
           pkgs.nodejs
           perGhc."9.14".wasm
-        ];
+        ] ++ haskellPackages.ghc-dev-webgen.getCabalDeps.executableToolDepends;
       };
 
       # nix run .#tf-plan
       # nix run .#tf-apply
       apps.${system} = tfLib.mkApps [ "plan" "apply" ] // {
-        deploy = { type = "app"; program = lib.getExe deploy; };
+        deploy = {
+          type = "app";
+          program = lib.getExe deploy;
+          meta.description = "Upload the site to S3 and have CloudFront drop its old copies";
+        };
       };
     };
 }
