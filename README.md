@@ -11,8 +11,8 @@ make
 ```
 
 The playground needs the compiler bundles, which `make` copies from
-`playground/public` (see below). `nix build` makes the site as deployed,
-with the bundles and every file named by its hash.
+`playground/frontend/public` (see below). `nix build` makes the site as
+deployed, with the bundles and every file named by its hash.
 
 For a different output directory `CUSTOM_OUT`:
 
@@ -22,12 +22,12 @@ cabal v2-run ghc-dev-webgen CUSTOM_OUT
 
 ## Playground
 
-The playground at `/playground/` is a Svelte app in `playground/`, built with
-Vite. It needs Node.js (included in `nix develop`). To work on it with live
-reloading:
+The playground at `/playground/` is a Svelte app in `playground/frontend/`,
+built with Vite. It needs Node.js (included in `nix develop`). To work on
+it with live reloading:
 
 ```
-cd playground
+cd playground/frontend
 npm install
 npm run dev
 ```
@@ -36,21 +36,21 @@ npm run dev
 `npmDepsHash` in `flake.nix` to the hash that this prints:
 
 ```
-nix shell --inputs-from . nixpkgs#prefetch-npm-deps -c prefetch-npm-deps playground/package-lock.json
+nix shell --inputs-from . nixpkgs#prefetch-npm-deps -c prefetch-npm-deps playground/frontend/package-lock.json
 ```
 
 GHC runs in the visitor's browser: GHC compiled to WebAssembly, in a Web
 Worker. The playground offers several compilers (`compilers` in `flake.nix`):
 GHC 9.14 and 9.12, each with or without packages from Hackage. Each is a
-bundle that the page downloads when it is picked, built from `driver/` and
-`nix/`; `.#wasmBundle` has them all, with `bundles.json` listing them, and
+bundle that the page downloads when it is picked, built from `playground/driver/`
+and `nix/`; `.#wasmBundle` has them all, with `bundles.json` listing them, and
 the site serves it next to the playground. There, every file but
 `index.html` is named by its hash, so that browsers can keep them: the list
 is `bundles-<hash>.json`, which `index.html` names. For the dev server, link it into
 `public/`, which Vite serves:
 
 ```
-nix build .#wasmBundle -o playground/public
+nix build .#wasmBundle -o playground/frontend/public
 ```
 
 The packages from Hackage (`hackagePackages` in `flake.nix`, as of

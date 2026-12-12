@@ -1,4 +1,4 @@
-// The Compiler that talks to GHC in a Web Worker (src/wasm/worker.ts).
+// The Compiler that talks to GHC in a Web Worker (frontend/src/wasm/worker.ts).
 //
 // Requests wait their turn here, and are sent one at a time, once GHC is up
 // and has answered the one before. A run or a GHCi line in progress can be

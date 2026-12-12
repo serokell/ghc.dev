@@ -1,5 +1,5 @@
 // The playground's GHC, booted from the bundle in Node, through the same
-// code as the browser's worker (playground/src/wasm/boot-core.mjs).
+// code as the browser's worker (playground/frontend/src/wasm/boot-core.mjs).
 //
 // Usage: node tests/smoke.mjs <bundle dir>
 
@@ -8,8 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 
-import { bootGhc, extractTarGz, outputLimit } from "../playground/src/wasm/boot-core.mjs";
-import { defaultFlags, dumpFlagGroups, otherFlags, suppressFlags } from "../playground/src/lib/ghc-flags.ts";
+import { bootGhc, extractTarGz, outputLimit } from "../playground/frontend/src/wasm/boot-core.mjs";
+import { defaultFlags, dumpFlagGroups, otherFlags, suppressFlags } from "../playground/frontend/src/lib/ghc-flags.ts";
 
 const bundleDir = process.argv[2];
 if (!bundleDir) {

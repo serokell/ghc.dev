@@ -127,7 +127,7 @@ function directory(shim, root, parts) {
 }
 
 // Links the driver with dyld and starts a GHC session. Returns the
-// operations of the Compiler interface (playground/src/lib/compiler.ts),
+// operations of the Compiler interface (frontend/src/lib/compiler.ts),
 // minus timing.
 //
 // onOutput(stream, line): GHC's own stdout and stderr, for the console.

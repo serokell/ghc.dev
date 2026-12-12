@@ -190,11 +190,11 @@ flag, named as `-ddump-to-file` would name the file
 
 | Path | What |
 |---|---|
-| `playground/src/` | The page: a Svelte app, built with Vite. |
-| `playground/src/lib/compiler.ts` | The interface between the page and GHC. |
-| `playground/src/lib/worker-client.svelte.ts` | Its implementation: the client of the worker. |
-| `playground/src/wasm/` | The worker, and the boot code it shares with the smoke test. |
-| `driver/Playground.hs` | The driver: the GHC API, compiled to WebAssembly, behind JSFFI exports. |
+| `playground/frontend/` | The page: a Svelte app, built with Vite. |
+| `playground/frontend/src/lib/compiler.ts` | The interface between the page and GHC. |
+| `playground/frontend/src/lib/worker-client.svelte.ts` | Its implementation: the client of the worker. |
+| `playground/frontend/src/wasm/` | The worker, and the boot code it shares with the smoke test. |
+| `playground/driver/Playground.hs` | The driver: the GHC API, compiled to WebAssembly, behind JSFFI exports. |
 | `nix/` | The build scripts that `flake.nix` calls, one per derivation. |
 | `tests/smoke.mjs` | Boots each bundle in Node and checks loading, running and GHCi. |
 | `playground/spec/` | The TLA+ model of the playground's concurrency. |
@@ -223,10 +223,10 @@ separate programs, so it can't be made in the browser.
 
 ### The driver
 
-One module, `driver/Playground.hs`, with CPP where 9.12 and 9.14 differ.
-It keeps one GHC session alive across calls, behind an `MVar`: GHC's
-session is single-threaded, so commands take turns. Arguments and results
-are JSON strings, in the shapes of `compiler.ts`.
+One module, `playground/driver/Playground.hs`, with CPP where 9.12 and
+9.14 differ. It keeps one GHC session alive across calls, behind an
+`MVar`: GHC's session is single-threaded, so commands take turns.
+Arguments and results are JSON strings, in the shapes of `compiler.ts`.
 
 | Export | What it does |
 |---|---|
@@ -270,7 +270,7 @@ Decisions in it:
 
 ### The worker and the client
 
-`playground/src/wasm/worker.ts` boots GHC and answers requests;
+`playground/frontend/src/wasm/worker.ts` boots GHC and answers requests;
 `boot-core.mjs` has the boot itself (unpacking, linking, the devices), so
 that the Node smoke test runs the same code as the browser.
 
@@ -316,15 +316,15 @@ that the Node smoke test runs the same code as the browser.
   load again. An edit interrupts the cell in progress: its result would be
   of the old code, and the load can't happen until it stops. A new replay
   aborts the previous one's cell and ignores its answer.
-- **The concurrency is model checked.** `spec/Playground.tla` is a TLA+
-  model of the check loop, Run, the notebook's replays, the client's queue
-  and the worker, with the visitor editing, running, interrupting,
-  stopping and switching at any moment. TLC checks that interrupts hit
-  only their target, that the run and cell output shown is of the modules
-  shown as compiled, that GHC has those modules, that only the visitor
-  stops a cell, and that checks, runs and replays end. The code's names
-  follow the spec's actions. `nix build .#playground-spec-pdf` typesets
-  it with TLATeX.
+- **The concurrency is model checked.** `playground/spec/Playground.tla`
+  is a TLA+ model of the check loop, Run, the notebook's replays, the
+  client's queue and the worker, with the visitor editing, running,
+  interrupting, stopping and switching at any moment. TLC checks that
+  interrupts hit only their target, that the run and cell output shown is
+  of the modules shown as compiled, that GHC has those modules, that only
+  the visitor stops a cell, and that checks, runs and replays end. The
+  code's names follow the spec's actions.
+  `nix build .#playground-spec-pdf` typesets it with TLATeX.
 - **Completion is matched in the page.** Each load sends the names in
   scope and the importable modules once; a notebook line that changes the
   names in scope sends them again. The page matches the word at the caret
@@ -369,4 +369,4 @@ pinned by `flake.lock` or a hash; the only impure step is the upload.
   and `loadApp` in `index.html` downloads the scripts, showing progress,
   before running them.
 - **Tests:** `nix flake check` runs the smoke test against each compiler's
-  bundle in Node, and TLC on `spec/Playground.tla`.
+  bundle in Node, and TLC on `playground/spec/Playground.tla`.
