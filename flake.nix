@@ -233,7 +233,13 @@
         let
           src = lib.fileset.toSource {
             root = ./.;
-            fileset = lib.fileset.unions [ ./tests/smoke.mjs ./playground/src/wasm/boot-core.mjs ];
+            # smoke.mjs and the files it imports. Node runs the .ts as it
+            # is, stripping its types.
+            fileset = lib.fileset.unions [
+              ./tests/smoke.mjs
+              ./playground/src/wasm/boot-core.mjs
+              ./playground/src/lib/ghc-flags.ts
+            ];
           };
         in
         lib.mapAttrs' (id: bundle: lib.nameValuePair "smoke-${attrName id}"
