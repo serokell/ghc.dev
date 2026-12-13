@@ -237,7 +237,7 @@
       # deployment/main.nix outputs as CDN_BUCKET and CDN_DISTRIBUTION_ID.
       deploy = pkgs.writeShellApplication {
         name = "ghc-dev-deploy";
-        runtimeInputs = [ pkgs.awscli2 ];
+        runtimeInputs = [ pkgs.awscli2 pkgs.coreutils ];
         runtimeEnv.SITE = "${self.packages.${system}.ghc-dev}/out";
         text = builtins.readFile ./deployment/deploy.sh;
       };
