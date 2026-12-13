@@ -183,21 +183,25 @@
             '';
           };
         }) wasmGhcs;
-      # One compiler's bundle: its rootfs, with the Hackage packages or
-      # without, and its bundle.json.
+      # A GHC's rootfs, with the Hackage packages or without.
+      mkRootfs = ghc: hackage:
+        let g = perGhc.${ghc};
+        in runScript "ghc-playground-rootfs-${attrName ghc}${lib.optionalString hackage "-packages"}" {
+          inputs = [ g.wasm pkgs.cpio ];
+          script = ./nix/assemble-rootfs.sh;
+          args = "--driver ${g.driver} --sysroot ${wasiSdk}/share/wasi-sysroot"
+            + lib.optionalString hackage " --hackage ${g.hackage}";
+        };
+      # One compiler's bundle and its bundle.json. With the Hackage
+      # packages, its rootfs is the one without them and a layer that adds
+      # them, so that switching between the two downloads only that.
       mkBundle = { id, ghc, hackage }:
-        let
-          g = perGhc.${ghc};
-          rootfs = runScript "ghc-playground-rootfs-${attrName id}" {
-            inputs = [ g.wasm pkgs.cpio ];
-            script = ./nix/assemble-rootfs.sh;
-            args = "--driver ${g.driver} --sysroot ${wasiSdk}/share/wasi-sysroot"
-              + lib.optionalString hackage " --hackage ${g.hackage}";
-          };
+        let g = perGhc.${ghc};
         in runScript "ghc-playground-bundle-${attrName id}" {
           inputs = [ g.wasm pkgs.python3 ];
           script = ./nix/pack-bundle.sh;
-          args = "--tree ${rootfs} --js ${g.jsRuntime} --id '${id}'"
+          args = "--tree ${mkRootfs ghc hackage} --js ${g.jsRuntime} --id '${id}'"
+            + lib.optionalString hackage " --base ${mkRootfs ghc false}"
             + lib.optionalString (releases ? ${ghc}) " --release '${releases.${ghc}}'"
             + lib.optionalString hackage " --index-state ${hackageIndexState}";
         };

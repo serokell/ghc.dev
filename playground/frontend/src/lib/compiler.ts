@@ -233,7 +233,11 @@ export interface CompilerInfo {
   // The release it is built on, as the page names it: "9.14.1",
   // "10.0.1-alpha2".
   release: string;
-  // The download, in bytes.
+  // The rootfs, in layers that unpack in order; a compiler with packages
+  // shares its first with the one without. The files are relative to the
+  // list of bundles.
+  rootfs: { file: string; size: number }[];
+  // The download, in bytes: the layers' sizes added up.
   size: number;
   // The Hackage index state the packages are from; null without them.
   indexState: string | null;
@@ -271,7 +275,8 @@ export interface Compiler {
   readonly compilers: CompilerInfo[];
   // The one in use; null until known.
   readonly current: CompilerInfo | null;
-  // The ids of the compilers that the browser has downloaded already.
+  // The rootfs layers (their files, as in CompilerInfo) that the browser
+  // has downloaded already.
   readonly downloaded: ReadonlySet<string>;
   // A compiler that was asked for (say, by a link) but isn't on offer, so
   // the default is used instead.

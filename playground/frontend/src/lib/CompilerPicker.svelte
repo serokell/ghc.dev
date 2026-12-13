@@ -5,7 +5,7 @@
   interface Props {
     compilers: CompilerInfo[];
     current: CompilerInfo;
-    // The ids of the compilers the browser has downloaded.
+    // The rootfs layers the browser has downloaded.
     downloaded: ReadonlySet<string>;
     onselect: (id: string) => void;
     onclear: () => void;
@@ -18,7 +18,27 @@
   let menu = $state<HTMLElement>();
 
   const mb = (bytes: number) => Math.round(bytes / 1e6);
-  let downloadedMb = $derived(mb(compilers.filter((c) => downloaded.has(c.id)).reduce((n, c) => n + c.size, 0)));
+  // A compiler's size counts the layers that no compiler above it has: a
+  // compiler with packages shares its first layers with the one without, so it
+  // adds only the packages ("+21 MB"). The sizes then add up to what the
+  // downloaded compilers take, whichever was picked first.
+  let added = $derived.by(() => {
+    const above = new Set<string>();
+    return new Map(
+      compilers.map((c) => {
+        const own = c.rootfs.filter((l) => !above.has(l.file));
+        for (const l of c.rootfs) above.add(l.file);
+        return [c.id, { size: own.reduce((n, l) => n + l.size, 0), shared: own.length < c.rootfs.length }];
+      }),
+    );
+  });
+  // Each layer once, however many compilers share it.
+  let downloadedMb = $derived.by(() => {
+    const sizes = new Map(compilers.flatMap((c) => c.rootfs).map((l) => [l.file, l.size]));
+    let n = 0;
+    for (const [file, size] of sizes) if (downloaded.has(file)) n += size;
+    return mb(n);
+  });
 
   async function toggle() {
     open = !open;
@@ -71,6 +91,7 @@
   {#if open}
     <div class="menu" role="menu" aria-label="Compiler" bind:this={menu}>
       {#each compilers as c, i (c.id)}
+        {@const size = added.get(c.id)!}
         {#if i > 0 && c.ghcVersion !== compilers[i - 1].ghcVersion}
           <div class="divider" role="separator"></div>
         {/if}
@@ -78,11 +99,15 @@
           <span class="check" aria-hidden="true">✓</span>
           <span>{@render label(c)}</span>
           <span class="badge">
-            {#if downloaded.has(c.id)}
+            {#if c.rootfs.every((l) => downloaded.has(l.file))}
               <span class="saved" title="Already downloaded: opens without a download">Downloaded</span>
             {/if}
           </span>
-          <span class="size">{mb(c.size)} MB</span>
+          {#if size.shared}
+            <span class="size" title="{mb(c.size)} MB total">+{mb(size.size)} MB</span>
+          {:else}
+            <span class="size">{mb(size.size)} MB</span>
+          {/if}
         </button>
       {/each}
       <div class="divider" role="separator"></div>

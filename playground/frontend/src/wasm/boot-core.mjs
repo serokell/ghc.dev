@@ -16,9 +16,10 @@ const runDir = ["tmp", "run"];
 // Output beyond it is only counted.
 export const outputLimit = 4_000_000;
 
-// Unpacks a .tgz stream into an in-memory file system. Returns the root
-// directory, and the directory holding the Haskell libraries (the one with
-// libHSrts*.so), for dyld's search path.
+// Unpacks a .tgz stream, one layer of the rootfs, into an in-memory tree.
+// Returns its root's contents, and the directory holding the Haskell
+// libraries (the one with libHSrts*.so) if the layer has it, for dyld's
+// search path. mergeLayers makes the rootfs of the layers.
 //
 // A server that sends the file with Content-Encoding: gzip gets it
 // decompressed by the browser already, so this checks for gzip's magic
@@ -108,7 +109,23 @@ export async function extractTarGz(body, shim, onBytes) {
       }
     }
   }
-  if (hsLibDir === null) throw new Error("the bundle has no libHSrts*.so");
+  return { root, hsLibDir };
+}
+
+// The rootfs of the layers that extractTarGz unpacked, in order: a later
+// layer's file replaces an earlier one's.
+export function mergeLayers(shim, layers) {
+  const merge = (into, from) => {
+    for (const [name, entry] of from) {
+      const there = into.get(name);
+      if (entry instanceof shim.Directory && there instanceof shim.Directory) merge(there.contents, entry.contents);
+      else into.set(name, entry);
+    }
+  };
+  const root = new Map();
+  for (const layer of layers) merge(root, layer.root);
+  const hsLibDir = layers.findLast((l) => l.hsLibDir !== null)?.hsLibDir;
+  if (hsLibDir === undefined) throw new Error("the bundle has no libHSrts*.so");
   return { rootfs: new shim.PreopenDirectory("/", root), hsLibDir };
 }
 

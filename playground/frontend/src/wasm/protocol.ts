@@ -2,14 +2,15 @@
 
 import type { FlagStates, GhciOutput, Highlights, Inputs, LoadOutput, Module, ModuleHeader, RunResult } from "../lib/compiler";
 
-// The Cache API cache that keeps the downloaded rootfs files, by URL.
+// The Cache API cache that keeps the downloaded rootfs layers, by URL.
 export const rootfsCache = "ghc-rootfs";
 
 // Every request: what it takes, and what GHC answers.
 export interface Calls {
-  // keep: the rootfs files of every compiler on offer, which stay cached;
-  // others (from earlier deploys) are deleted.
-  boot: { args: { rootfsUrl: string; runtimeUrl: string; keep: string[] }; result: null };
+  // rootfsUrls: the compiler's rootfs layers, in order. keep: the layers of
+  // every compiler on offer, which stay cached; others (from earlier
+  // deploys) are deleted.
+  boot: { args: { rootfsUrls: string[]; runtimeUrl: string; keep: string[] }; result: null };
   load: { args: { modules: Module[]; flags: string[] }; result: LoadOutput };
   run: { args: { inputs: Inputs }; result: Omit<RunResult, "ms"> };
   // names: as in GhciResult.
@@ -47,5 +48,5 @@ export type Progress =
 // limit (boot-core.mjs) so far.
 export type Output = { type: "output"; writes: ["stdout" | "stderr", string][]; omitted: number };
 
-// "cached": the download is in the cache, once all of it has arrived.
+// "cached": a layer is in the cache, once all of it has arrived.
 export type ToClient = Response | ({ type: "progress" } & Progress) | { type: "cached" } | Output;
