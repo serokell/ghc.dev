@@ -32,8 +32,7 @@ interface Job {
 
 // A compiler's entry in the list of bundles (nix/combine-bundles.sh).
 interface Bundle extends CompilerInfo {
-  // The rootfs and the JS runtime, relative to the list.
-  rootfs: string;
+  // The JS runtime, relative to the list.
   wasm: string;
 }
 
@@ -97,7 +96,7 @@ export class WorkerCompiler implements Compiler {
     return new URL(path, this.base).href;
   }
 
-  // Which compilers' bundles are in the cache.
+  // Which rootfs layers are in the cache.
   private async refreshDownloaded() {
     let urls: string[] = [];
     try {
@@ -107,7 +106,9 @@ export class WorkerCompiler implements Compiler {
       // No Cache API, e.g. in a private window: nothing is kept.
     }
     this.downloaded.clear();
-    for (const b of this.compilers) if (urls.includes(this.url(b.rootfs))) this.downloaded.add(b.id);
+    for (const b of this.compilers) {
+      for (const l of b.rootfs) if (urls.includes(this.url(l.file))) this.downloaded.add(l.file);
+    }
   }
 
   // A new worker, which boots the current compiler and loads `reload`
@@ -141,9 +142,9 @@ export class WorkerCompiler implements Compiler {
       const booted = await this.send({
         type: "boot",
         id: this.nextId++,
-        rootfsUrl: this.url(bundle.rootfs),
+        rootfsUrls: bundle.rootfs.map((l) => this.url(l.file)),
         runtimeUrl: this.url(bundle.wasm),
-        keep: this.compilers.map((b) => this.url(b.rootfs)),
+        keep: this.compilers.flatMap((b) => b.rootfs.map((l) => this.url(l.file))),
       });
       if (!booted.ok) throw new Error(booted.error);
       if (reload) {

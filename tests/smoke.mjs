@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 
-import { bootGhc, extractTarGz, outputLimit } from "../playground/frontend/src/wasm/boot-core.mjs";
+import { bootGhc, extractTarGz, mergeLayers, outputLimit } from "../playground/frontend/src/wasm/boot-core.mjs";
 import { defaultFlags, dumpFlagGroups, otherFlags, suppressFlags } from "../playground/frontend/src/lib/ghc-flags.ts";
 
 const bundleDir = process.argv[2];
@@ -33,8 +33,10 @@ const lap = (what) => {
   started = now;
 };
 
-const body = Readable.toWeb(fs.createReadStream(path.join(bundleDir, bundle.rootfs)));
-const { rootfs, hsLibDir } = await extractTarGz(body, shim);
+const layers = await Promise.all(
+  bundle.rootfs.map((l) => extractTarGz(Readable.toWeb(fs.createReadStream(path.join(bundleDir, l.file))), shim)),
+);
+const { rootfs, hsLibDir } = mergeLayers(shim, layers);
 lap("extract");
 // What runs and GHCi lines print, as it streams in.
 let streamed = [];

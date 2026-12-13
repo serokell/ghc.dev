@@ -3,7 +3,8 @@
 # serves next to the playground. Every file but bundles.json is named by a
 # hash of its contents, so that a browser may keep it forever:
 #
-#   rootfs-<sha256-12>.tgz      each compiler's rootfs
+#   rootfs-<sha256-12>.tgz      the compilers' rootfs layers, a layer that
+#                               two compilers share once
 #   wasm-<sha256-12>/           each JS runtime, shared by the compilers
 #                               that have the same one
 #   bundles-<sha256-12>.json    [bundle.json of each, plus "wasm": its JS
@@ -32,8 +33,9 @@ dir_hash() {
 mkdir -p "$out"
 wasm_dirs=()
 for bundle in "${bundles[@]}"; do
-  rootfs=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["rootfs"])' "$bundle/bundle.json")
-  install -m 644 "$bundle/$rootfs" "$out/$rootfs"
+  for layer in $(python3 -c 'import json, sys; print(*(l["file"] for l in json.load(open(sys.argv[1]))["rootfs"]))' "$bundle/bundle.json"); do
+    install -m 644 "$bundle/$layer" "$out/$layer"
+  done
   wasm="wasm-$(dir_hash "$bundle/wasm")"
   if [[ ! -d $out/$wasm ]]; then
     mkdir "$out/$wasm"

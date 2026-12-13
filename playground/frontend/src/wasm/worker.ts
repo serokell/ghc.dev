@@ -1,25 +1,23 @@
-// The Web Worker that runs GHC. It downloads the bundle's rootfs (or takes it
-// from the Cache API), unpacks it into memory, links GHC, and then answers
+// The Web Worker that runs GHC. It downloads the bundle's rootfs layers (or
+// takes them from the Cache API), unpacks them into memory, links GHC, and
+// then answers
 // requests from worker-client.svelte.ts one at a time.
 
 // @ts-expect-error: plain JavaScript, shared with the Node smoke test.
-import { bootGhc, extractTarGz } from "./boot-core.mjs";
+import { bootGhc, extractTarGz, mergeLayers } from "./boot-core.mjs";
 import { rootfsCache, type Call, type Calls, type Output, type Request, type Response, type ToClient, type ToWorker } from "./protocol";
 
 const post = (message: ToClient) => self.postMessage(message);
 
-// The rootfs, from the cache if it's there. Bundle names are content
-// addressed, so a cached response never goes stale, and the bundles of
-// compilers no longer on offer can be deleted.
-async function fetchRootfs(url: string, keep: string[]): Promise<{ body: ReadableStream<Uint8Array>; total: number }> {
+// A rootfs layer, from the cache if it's there; total is its size if it
+// isn't. Layer names are content addressed, so a cached response never goes
+// stale, and the layers of compilers no longer on offer can be deleted.
+async function fetchLayer(url: string, keep: string[]): Promise<{ body: ReadableStream<Uint8Array>; total: number | null }> {
   let cache: Cache | null = null;
   try {
     cache = await caches.open(rootfsCache);
     const cached = await cache.match(url);
-    if (cached?.body) {
-      post({ type: "progress", phase: "cache" });
-      return { body: cached.body, total: 0 };
-    }
+    if (cached?.body) return { body: cached.body, total: null };
   } catch {
     // No Cache API, e.g. in a private window.
   }
@@ -71,17 +69,28 @@ type Ghc = {
   interrupt(): Promise<void>;
 };
 
-async function boot(rootfsUrl: string, runtimeUrl: string, keep: string[]): Promise<Ghc> {
-  const [shim, dyld, { body, total }] = await Promise.all([
+// The layers download and unpack at once. Progress counts the ones that
+// aren't cached, if the server gave all their sizes.
+async function boot(rootfsUrls: string[], runtimeUrl: string, keep: string[]): Promise<Ghc> {
+  const [shim, dyld, fetched] = await Promise.all([
     import(/* @vite-ignore */ new URL("browser_wasi_shim.mjs", runtimeUrl).href),
     import(/* @vite-ignore */ new URL("dyld.mjs", runtimeUrl).href),
-    fetchRootfs(rootfsUrl, keep),
+    Promise.all(rootfsUrls.map((url) => fetchLayer(url, keep))),
   ]);
+  const downloads = fetched.filter((l) => l.total !== null);
+  const total = downloads.every((l) => l.total! > 0) ? downloads.reduce((n, l) => n + l.total!, 0) : 0;
+  if (downloads.length === 0) post({ type: "progress", phase: "cache" });
   let loaded = 0;
-  const { rootfs, hsLibDir } = await extractTarGz(body, shim, (n: number) => {
-    loaded += n;
-    if (total > 0) post({ type: "progress", phase: "download", loaded, total });
-  });
+  const layers = await Promise.all(
+    fetched.map(({ body, total: size }) =>
+      extractTarGz(body, shim, (n: number) => {
+        if (size === null || total === 0) return;
+        loaded += n;
+        post({ type: "progress", phase: "download", loaded, total });
+      }),
+    ),
+  );
+  const { rootfs, hsLibDir } = mergeLayers(shim, layers);
   post({ type: "progress", phase: "link" });
   return bootGhc({
     shim,
@@ -114,7 +123,7 @@ const calls: { [T in Exclude<Call, "boot">]: (g: Ghc, r: Calls[T]["args"]) => Pr
 
 async function handle(request: Request): Promise<unknown> {
   if (request.type === "boot") {
-    ghc = boot(request.rootfsUrl, request.runtimeUrl, request.keep);
+    ghc = boot(request.rootfsUrls, request.runtimeUrl, request.keep);
     await ghc;
     return null;
   }

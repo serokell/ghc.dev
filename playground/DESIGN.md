@@ -34,7 +34,11 @@ The header has:
   page anyway and says so next to the menu.
 - **The compiler picker** ("GHC 9.14.1 + packages"): GHC 9.14, 9.12 and
   10.0 (an alpha, "GHC 10.0.1-alpha2"), each with or without a set of Hackage packages. Each entry shows its
-  download size, and which are downloaded already. **Clear downloads**
+  download size, and which are downloaded already. A compiler with
+  packages shows what it adds to the one without ("+21 MB"), which it
+  shares the rest with, so the sizes of the downloaded compilers add up
+  to the storage they take, and don't change with what was picked.
+  **Clear downloads**
   forgets them all. Picking another compiler downloads it if needed, and
   starts it with nothing loaded: a run or a notebook line in progress
   ends, and nothing is shown as compiled (so Run waits and the notebook is
@@ -275,11 +279,19 @@ Decisions in it:
 `boot-core.mjs` has the boot itself (unpacking, linking, the devices), so
 that the Node smoke test runs the same code as the browser.
 
-- **The rootfs is cached with the Cache API**, by URL. Its name is its
-  hash, so a cached copy is always current. Copies of compilers no longer
-  on offer are deleted at boot. The tarball is unpacked as it streams in,
-  from a queue of chunks rather than one growing buffer, which would make
-  the big `.so` files quadratic.
+- **The rootfs comes in layers**, unpacked in order, a later one's files
+  replacing an earlier one's. A compiler has two: the compiler, and the
+  driver (`libplayground.so`), so that a new driver costs a returning
+  visitor its own 0.1 MB rather than the whole compiler again. A compiler
+  with packages has the same two files and a third, the packages
+  (`ghc/lib/hackage/`, their `.so` files and package DB entries, and the
+  DB's cache, the one file it replaces). Switching between the two
+  downloads only the packages, or nothing.
+- **The layers are cached with the Cache API**, by URL. A layer's name is
+  its hash, so a cached copy is always current. Layers of compilers no
+  longer on offer are deleted at boot. The layers download at once, and
+  each is unpacked as it streams in, from a queue of chunks rather than
+  one growing buffer, which would make the big `.so` files quadratic.
 - **Requests are queued** in the page, and sent one at a time, as the
   session takes them. The page checks at most one load at a time: edits
   made meanwhile start one more when it finishes.
@@ -360,7 +372,7 @@ pinned by `flake.lock` or a hash; the only impure step is the upload.
   held at GHC's versions. `nix run .#lockHackage-<ver>` regenerates the
   lock.
 - **Content-addressed files.** Every file the playground downloads, other
-  than its `index.html`, is named by its hash: the scripts, each rootfs,
+  than its `index.html`, is named by its hash: the scripts, each rootfs layer,
   each JS runtime's directory, and the list of compilers
   (`bundles-<hash>.json`, which `index.html` names). Browsers and
   CloudFront can then keep them forever, and a deploy never breaks a page
