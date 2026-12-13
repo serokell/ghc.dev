@@ -532,19 +532,17 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "host": "gitlab.haskell.org",
         "lastModified": 1796942969,
         "narHash": "sha256-F7RLLlhDYE60P1oTzqZewC8Zsy5Un5FN0aTRHHUGb4I=",
-        "owner": "haskell-wasm",
-        "repo": "ghc-wasm-meta",
+        "ref": "refs/heads/master",
         "rev": "4890c0fd6025b961956f0371e25053c4d8500340",
-        "type": "gitlab"
+        "revCount": 651,
+        "type": "git",
+        "url": "https://gitlab.haskell.org/haskell-wasm/ghc-wasm-meta.git"
       },
       "original": {
-        "host": "gitlab.haskell.org",
-        "owner": "haskell-wasm",
-        "repo": "ghc-wasm-meta",
-        "type": "gitlab"
+        "type": "git",
+        "url": "https://gitlab.haskell.org/haskell-wasm/ghc-wasm-meta.git"
       }
     },
     "ghc98X": {
@@ -750,19 +748,17 @@
     "head-hackage": {
       "flake": false,
       "locked": {
-        "host": "gitlab.haskell.org",
         "lastModified": 1789992614,
         "narHash": "sha256-TNOKwoYfmPi0vjCCuuRcO9nCAUfv0PqtH1RSck+lMHc=",
-        "owner": "ghc",
-        "repo": "head.hackage",
+        "ref": "refs/heads/master",
         "rev": "169dc14275b93f44402de410550ee34012d945e5",
-        "type": "gitlab"
+        "revCount": 1292,
+        "type": "git",
+        "url": "https://gitlab.haskell.org/ghc/head.hackage.git"
       },
       "original": {
-        "host": "gitlab.haskell.org",
-        "owner": "ghc",
-        "repo": "head.hackage",
-        "type": "gitlab"
+        "type": "git",
+        "url": "https://gitlab.haskell.org/ghc/head.hackage.git"
       }
     },
     "hls-1.10": {

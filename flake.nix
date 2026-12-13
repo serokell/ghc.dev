@@ -14,8 +14,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # WebAssembly GHC bindists, for the playground.
-    ghc-wasm-meta.url = "gitlab:haskell-wasm/ghc-wasm-meta?host=gitlab.haskell.org";
+    # WebAssembly GHC bindists, for the playground. Inputs from
+    # gitlab.haskell.org are fetched with git to work around a misconfigured
+    # bot check.
+    ghc-wasm-meta.url = "git+https://gitlab.haskell.org/haskell-wasm/ghc-wasm-meta.git";
     # The WASI implementation that GHC's dyld.mjs uses in the browser, at
     # the fork it otherwise fetches from esm.sh.
     browser-wasi-shim = {
@@ -24,7 +26,7 @@
     };
     # Patches to Hackage packages for GHCs that they don't support yet.
     head-hackage = {
-      url = "gitlab:ghc/head.hackage?host=gitlab.haskell.org";
+      url = "git+https://gitlab.haskell.org/ghc/head.hackage.git";
       flake = false;
     };
 
