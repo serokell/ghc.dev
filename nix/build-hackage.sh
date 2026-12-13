@@ -9,15 +9,19 @@
 #   package.conf.d/*.conf    their entries for GHC's global package DB
 #
 # Usage: build-hackage.sh --out DIR --src DIR --packages "P1 P2 …"
+#        [--allow-newer "P1, P2, …"]
 #   --src: the output of fetch-hackage.sh
 # Needs wasm32-wasi-cabal, wasm32-wasi-ghc-pkg and python3 on PATH.
 set -euo pipefail
+
+allow_newer=
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     --out) out=$2; shift 2 ;;
     --src) src=$2; shift 2 ;;
     --packages) packages=$2; shift 2 ;;
+    --allow-newer) allow_newer=$2; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -46,6 +50,10 @@ cd "$project"
   done
   echo "package *"
   echo "  ghc-options: -fobject-determinism"
+  # For a GHC that the packages' bounds don't allow yet (flake.nix).
+  if [[ -n $allow_newer ]]; then
+    echo "allow-newer: $allow_newer"
+  fi
 } > cabal.project
 cp "$src/cabal.project.freeze" .
 

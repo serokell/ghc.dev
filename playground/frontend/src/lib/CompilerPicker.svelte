@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { shortVersion, type CompilerInfo } from "./compiler";
+  import { type CompilerInfo } from "./compiler";
 
   interface Props {
     compilers: CompilerInfo[];
@@ -57,7 +57,7 @@
 
 {#snippet label(c: CompilerInfo)}
   <!-- Each part a label of its own, as the button sets them apart. -->
-  <span class="button-label">GHC {shortVersion(c.ghcVersion)}</span>{#if c.indexState !== null}{" "}<span
+  <span class="button-label">GHC {c.release}</span>{#if c.indexState !== null}{" "}<span
       class="button-label with">+ packages</span>{/if}
 {/snippet}
 

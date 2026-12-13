@@ -15,7 +15,7 @@
 // Switch, Boot, ClientStart and Deliver are the methods and steps below.
 
 import { SvelteSet } from "svelte/reactivity";
-import { shortVersion, type Compiler, type CompilerInfo, type Evaluation, type GhciOutput, type GhciResult, type Inputs, type ModuleHeader, type Highlights, type FlagStates, type LoadOutput, type LoadResult, type Module, type RunOutput, type RunResult } from "./compiler";
+import { type Compiler, type CompilerInfo, type Evaluation, type GhciOutput, type GhciResult, type Inputs, type ModuleHeader, type Highlights, type FlagStates, type LoadOutput, type LoadResult, type Module, type RunOutput, type RunResult } from "./compiler";
 import { rootfsCache, type Call, type Calls, type Output, type Progress, type Request, type Response, type ToClient, type ToWorker } from "../wasm/protocol";
 
 // How a request ends without an answer: aborted while it waited, or GHC
@@ -127,7 +127,7 @@ export class WorkerCompiler implements Compiler {
         return;
       }
       if (message.type === "progress") {
-        this.progress = describe(message, shortVersion(this.current?.ghcVersion ?? ""));
+        this.progress = describe(message, this.current?.release ?? "");
         this.bootFraction = message.phase === "download" ? message.loaded / message.total : null;
         return;
       }
@@ -198,7 +198,7 @@ export class WorkerCompiler implements Compiler {
     this.current = bundle;
     this.missing = null;
     this.lastLoad = null;
-    this.respawn("switch", `Starting GHC ${shortVersion(bundle.ghcVersion)}…`);
+    this.respawn("switch", `Starting GHC ${bundle.release}…`);
   }
 
   async clearDownloads() {

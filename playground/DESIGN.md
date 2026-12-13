@@ -32,8 +32,8 @@ The header has:
   to the trash, so that opening a link never loses work. A link that
   can't be read, or that asks for a compiler that isn't on offer, opens the
   page anyway and says so next to the menu.
-- **The compiler picker** ("GHC 9.14.1 + packages"): GHC 9.14 and 9.12,
-  each with or without a set of Hackage packages. Each entry shows its
+- **The compiler picker** ("GHC 9.14.1 + packages"): GHC 9.14, 9.12 and
+  10.0 (an alpha, "GHC 10.0.1-alpha2"), each with or without a set of Hackage packages. Each entry shows its
   download size, and which are downloaded already. **Clear downloads**
   forgets them all. Picking another compiler downloads it if needed, and
   starts it with nothing loaded: a run or a notebook line in progress
@@ -202,7 +202,7 @@ flag, named as `-ddump-to-file` would name the file
 
 ### GHC in the browser
 
-GHC 9.12 and 9.14 for `wasm32-wasi` come from `ghc-wasm-meta`, and ship
+GHC 9.12, 9.14 and 10.0 for `wasm32-wasi` come from `ghc-wasm-meta`, and ship
 the `ghc` library as shared libraries. The driver links against it, so
 there's no fork, no Hadrian build and no `ghc-lib`.
 
@@ -214,7 +214,8 @@ the RTS linker for GHC's interpreter, so GHC loads the packages' `.so`
 files and runs bytecode in the same process. There's no `wasm-ld` and no
 external interpreter, and no `SharedArrayBuffer`, so no special headers.
 
-Older Safari can't run 9.14, and iOS can't run either compiler: see
+Older Safari can't run 9.14, and iOS can't run 9.12 or 9.14 (10.0 is
+untested on either): see
 `WONTFIX.md`.
 
 Programs are compiled to bytecode and interpreted, as in GHCi. Native
@@ -223,8 +224,8 @@ separate programs, so it can't be made in the browser.
 
 ### The driver
 
-One module, `playground/driver/Playground.hs`, with CPP where 9.12 and
-9.14 differ. It keeps one GHC session alive across calls, behind an
+One module, `playground/driver/Playground.hs`, with CPP where 9.12, 9.14
+and 10.0 differ. It keeps one GHC session alive across calls, behind an
 `MVar`: GHC's session is single-threaded, so commands take turns.
 Arguments and results are JSON strings, in the shapes of `compiler.ts`.
 
