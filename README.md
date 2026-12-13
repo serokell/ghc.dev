@@ -41,7 +41,8 @@ nix shell --inputs-from . nixpkgs#prefetch-npm-deps -c prefetch-npm-deps playgro
 
 GHC runs in the visitor's browser: GHC compiled to WebAssembly, in a Web
 Worker. The playground offers several compilers (`compilers` in `flake.nix`):
-GHC 9.14 and 9.12, each with or without packages from Hackage. Each is a
+GHC 9.14, 9.12 and 10.0 (an alpha), each with or without packages from
+Hackage. Each is a
 bundle that the page downloads when it is picked, built from `playground/driver/`
 and `nix/`; `.#wasmBundle` has them all, with `bundles.json` listing them, and
 the site serves it next to the playground. There, every file but
@@ -62,7 +63,12 @@ repository's root:
 ```
 nix run .#lockHackage-9_14
 nix run .#lockHackage-9_12
+nix run .#lockHackage-10_0
 ```
+
+For a GHC that the packages don't support yet (`headHackageGhcs`), they are
+built as head.hackage builds them: with its patches, and with newer boot
+packages allowed.
 
 `nix flake check` runs `tests/smoke.mjs` for each compiler, booting its
 bundle in Node the way the browser does and checking loading, running and

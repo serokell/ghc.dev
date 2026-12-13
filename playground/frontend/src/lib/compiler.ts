@@ -230,6 +230,9 @@ export interface CompilerInfo {
   // Stable across releases ("9.14+packages"), since links carry it.
   id: string;
   ghcVersion: string;
+  // The release it is built on, as the page names it: "9.14.1",
+  // "10.0.1-alpha2".
+  release: string;
   // The download, in bytes.
   size: number;
   // The Hackage index state the packages are from; null without them.
@@ -237,14 +240,9 @@ export interface CompilerInfo {
   packages: Package[];
 }
 
-// "9.14.1.20261206" -> "9.14.1".
-export function shortVersion(ghcVersion: string): string {
-  return ghcVersion.split(".").slice(0, 3).join(".");
-}
-
 // "GHC 9.14.1 + packages", as the menu names a compiler.
 export function compilerLabel(c: CompilerInfo): string {
-  return `GHC ${shortVersion(c.ghcVersion)}${c.indexState !== null ? " + packages" : ""}`;
+  return `GHC ${c.release}${c.indexState !== null ? " + packages" : ""}`;
 }
 
 // What a run or a GHCi line is given. The program sees these arguments and

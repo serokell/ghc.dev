@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { shortVersion, type CompilerInfo, type Package } from "./compiler";
+  import { type CompilerInfo, type Package } from "./compiler";
 
   interface Props {
     compiler: CompilerInfo;
@@ -51,7 +51,7 @@
 
 <div class="info">
   <div class="head">
-    <h2>GHC {shortVersion(compiler.ghcVersion)}{#if compiler.indexState !== null}{" "}<span class="with">+ packages</span>{/if}</h2>
+    <h2>GHC {compiler.release}{#if compiler.indexState !== null}{" "}<span class="with">+ packages</span>{/if}</h2>
     <span class="spacer"></span>
     <button class="small-button" onclick={copyVersions}>{copyNote ?? "Copy versions"}</button>
   </div>

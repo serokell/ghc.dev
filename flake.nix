@@ -22,11 +22,16 @@
       url = "github:haskell-wasm/browser_wasi_shim";
       flake = false;
     };
+    # Patches to Hackage packages for GHCs that they don't support yet.
+    head-hackage = {
+      url = "gitlab:ghc/head.hackage?host=gitlab.haskell.org";
+      flake = false;
+    };
 
   };
 
   outputs =
-    { self, nixpkgs, serokell-nix, terranix, ghc-wasm-meta, browser-wasi-shim }:
+    { self, nixpkgs, serokell-nix, terranix, ghc-wasm-meta, browser-wasi-shim, head-hackage }:
     let
       system = "x86_64-linux";
       ghc = "ghc912";
@@ -42,8 +47,33 @@
       # The WebAssembly GHCs that run in the playground, with their toolchains
       # (wasi-sdk, node, wasmtime), by major version.
       wasmGhcs = {
+        # ghc-wasm-meta leaves the shebangs of 10.0's dyld.mjs and
+        # post-link.mjs to patchShebangs, which can't find node, so the
+        # external interpreter (dyld.mjs) doesn't start, and nor does
+        # Template Haskell. With the GHC that it fixes ahead, the rest of the
+        # toolchain as it is.
+        "10.0" =
+          let
+            ghc = ghc-wasm-meta.packages.${system}.wasm32-wasi-ghc-10_0.overrideAttrs (old: {
+              preConfigure = ''
+                substituteInPlace lib/dyld.mjs lib/post-link.mjs --replace-fail "/usr/bin/env" "${pkgs.coreutils}/bin/env"
+              '' + old.preConfigure;
+            });
+          in pkgs.symlinkJoin {
+            name = "ghc-wasm";
+            paths = [ ghc ghc-wasm-meta.packages.${system}.all_10_0 ];
+          };
         "9.14" = ghc-wasm-meta.packages.${system}.all_9_14;
         "9.12" = ghc-wasm-meta.packages.${system}.all_9_12;
+      };
+      # The release a GHC is built on, where its version doesn't say:
+      # ghc-wasm-meta builds a branch past the release (and the haskell-wasm
+      # fork's commits), and a branch before its first release, such as
+      # 10.0's alphas, has the version x.y.0. Otherwise the playground names
+      # 9.14.1.20261206 as 9.14.1. On updating ghc-wasm-meta, see which tag
+      # `ghc --info`'s commit is past.
+      releases = {
+        "10.0" = "10.0.1-alpha2";
       };
       # The compilers that the playground offers, in the order of its menu;
       # the first is the default. A compiler's id goes in links, so it stays.
@@ -52,7 +82,12 @@
         { id = "9.14+packages"; ghc = "9.14"; hackage = true; }
         { id = "9.12"; ghc = "9.12"; hackage = false; }
         { id = "9.12+packages"; ghc = "9.12"; hackage = true; }
+        { id = "10.0"; ghc = "10.0"; hackage = false; }
+        { id = "10.0+packages"; ghc = "10.0"; hackage = true; }
       ];
+      # Whether any of a GHC's compilers offers the Hackage packages: only
+      # then does it have a lock file, and Hackage builds.
+      hasHackage = ghc: lib.any (c: c.ghc == ghc && c.hackage) compilers;
       # "9.14+packages" -> "9_14-packages", for attribute names.
       attrName = id: builtins.replaceStrings [ "." "+" ] [ "_" "-" ] id;
       wasiSdk = ghc-wasm-meta.packages.${system}.wasi-sdk;
@@ -70,10 +105,18 @@
       # packages, as of the index state.
       hackagePackages = "vector unordered-containers hashable primitive random QuickCheck aeson lens singletons singletons-th singletons-base";
       hackageIndexState = "2026-12-01T00:00:00Z";
+      # The GHCs that the Hackage packages don't support yet, which build
+      # them as head.hackage does: with its patches, and with newer boot
+      # packages allowed, as it doesn't bump their bounds (allowNewerPkgs
+      # in its ci/MakeConstraints.hs).
+      headHackageGhcs = [ "10.0" ];
+      headHackageAllowNewer = "base, template-haskell, ghc, ghc-prim, integer-gmp, ghc-bignum, time, binary, bytestring, Cabal, containers, deepseq, text, ghc-boot, ghc-boot-th";
       # Everything built with one GHC: the parts that its compilers share.
       perGhc = lib.mapAttrs (ghc: wasm:
         let
           suffix = attrName ghc;
+          headHackage = lib.elem ghc headHackageGhcs;
+          allowNewerArg = lib.optionalString headHackage " --allow-newer '${headHackageAllowNewer}'";
           lockFile = ./nix + "/hackage-${ghc}.json";
           # The sources of the Hackage packages and their dependencies', from
           # the lock file that `nix run .#lockHackage-<ver>` writes
@@ -86,7 +129,9 @@
               "nix/hackage-${ghc}.json is for other packages or another index state: run `nix run .#lockHackage-${suffix}`";
               lock;
           # Each package unpacked, with its .cabal file at the locked
-          # revision, and the versions and flags to build them with.
+          # revision and head.hackage's patch if it has one (made against
+          # the first revision: should a later one conflict, patch fails),
+          # and the versions and flags to build them with.
           hackageSrc = pkgs.runCommand "ghc-playground-hackage-src-${ghc}" { } (''
             mkdir -p "$out/src"
           '' + lib.concatMapStrings (p:
@@ -103,12 +148,15 @@
             in ''
               tar -xzf ${sdist} -C "$out/src"
               install -m 644 ${cabal} "$out/src/${id}/${p.name}.cabal"
+            '' + lib.optionalString (headHackage && builtins.pathExists "${head-hackage}/patches/${id}.patch") ''
+              patch -p1 -d "$out/src/${id}" < ${head-hackage}/patches/${id}.patch
+            '' + ''
               echo "constraints: any.${p.name} ==${p.version}" >> "$out/cabal.project.freeze"
             '' + lib.optionalString (p ? flags) ''
               echo "constraints: ${p.name} ${p.flags}" >> "$out/cabal.project.freeze"
             '') hackageLock.sources);
-        in rec {
-          inherit wasm hackageSrc;
+        in {
+          inherit wasm;
           jsRuntime = runScript "ghc-playground-js-runtime-${ghc}" {
             inputs = [ wasm pkgs.esbuild ];
             script = ./nix/build-js-runtime.sh;
@@ -119,17 +167,19 @@
             script = ./nix/build-driver.sh;
             args = "--src ${./playground/driver}";
           };
+        } // lib.optionalAttrs (hasHackage ghc) {
+          inherit hackageSrc;
           hackage = runScript "ghc-playground-hackage-${ghc}" {
             inputs = [ wasm pkgs.cpio pkgs.python3 ];
             script = ./nix/build-hackage.sh;
-            args = "--src ${hackageSrc} --packages '${hackagePackages}'";
+            args = "--src ${hackageSrc} --packages '${hackagePackages}'" + allowNewerArg;
           };
           lockHackage = pkgs.writeShellApplication {
             name = "lock-hackage-${suffix}";
             runtimeInputs = [ wasm pkgs.python3 pkgs.curl ];
             text = ''
               bash ${./nix/lock-hackage.sh} --out nix/hackage-${ghc}.json \
-                --index-state ${hackageIndexState} --packages '${hackagePackages}'
+                --index-state ${hackageIndexState} --packages '${hackagePackages}'${allowNewerArg}
             '';
           };
         }) wasmGhcs;
@@ -148,6 +198,7 @@
           inputs = [ g.wasm pkgs.python3 ];
           script = ./nix/pack-bundle.sh;
           args = "--tree ${rootfs} --js ${g.jsRuntime} --id '${id}'"
+            + lib.optionalString (releases ? ${ghc}) " --release '${releases.${ghc}}'"
             + lib.optionalString hackage " --index-state ${hackageIndexState}";
         };
       bundles = lib.listToAttrs (map (c: lib.nameValuePair c.id (mkBundle c)) compilers);
@@ -232,6 +283,7 @@
         let s = attrName ghc; in {
           "wasmJsRuntime-${s}" = g.jsRuntime;
           "wasmDriver-${s}" = g.driver;
+        } // lib.optionalAttrs (hasHackage ghc) {
           "wasmHackageSrc-${s}" = g.hackageSrc;
           "wasmHackage-${s}" = g.hackage;
           "lockHackage-${s}" = g.lockHackage;

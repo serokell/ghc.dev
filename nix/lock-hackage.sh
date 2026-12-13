@@ -11,14 +11,18 @@
 # directory of wasm32-wasi-cabal (~/.ghc-wasm/.cabal), for its index.
 #
 # Usage: lock-hackage.sh --out FILE --index-state TIME --packages "P1 P2 …"
+#        [--allow-newer "P1, P2, …"]
 # Needs wasm32-wasi-cabal, wasm32-wasi-ghc-pkg, curl and python3 on PATH.
 set -euo pipefail
+
+allow_newer=
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     --out) out=$2; shift 2 ;;
     --index-state) index_state=$2; shift 2 ;;
     --packages) packages=$2; shift 2 ;;
+    --allow-newer) allow_newer=$2; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -45,6 +49,10 @@ cd "$work/project"
   for p in $(wasm32-wasi-ghc-pkg list --global --simple-output --names-only); do
     echo "constraints: $p installed"
   done
+  # For a GHC that the packages' bounds don't allow yet (flake.nix).
+  if [[ -n $allow_newer ]]; then
+    echo "allow-newer: $allow_newer"
+  fi
 } > cabal.project
 wasm32-wasi-cabal freeze
 wasm32-wasi-cabal build --dry-run all >/dev/null

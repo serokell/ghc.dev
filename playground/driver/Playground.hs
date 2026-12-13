@@ -8,7 +8,7 @@
 -- so it isn't in the results. Results are JSON, in the shapes of
 -- frontend/src/lib/compiler.ts.
 --
--- It builds with GHC 9.14 and 9.12; CPP covers where their APIs differ.
+-- It builds with GHC 10.0, 9.14 and 9.12; CPP covers where their APIs differ.
 
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE LambdaCase #-}
@@ -80,7 +80,11 @@ import qualified GHC.Tc.Utils.Monad as Tc
 import Control.Applicative ((<|>))
 import GHC.Core.ConLike (ConLike (..))
 import qualified GHC.LanguageExtensions as LangExt
+#if __GLASGOW_HASKELL__ >= 1000
+import GHC.Types.SourceError (initSourceErrorContext)
+#else
 import GHC.Core.DataCon (dataConDisplayType)
+#endif
 import GHC.Driver.Env (lookupType)
 import GHC.Types.Name (nameModule_maybe, nameUnique, wiredInNameTyThing_maybe)
 import GHC.Types.Name.Env (lookupNameEnv, mkNameEnv)
@@ -149,7 +153,11 @@ ghcInit libdirJS = modifyMVar_ state $ \_ -> do
       , "-fforce-recomp"
       ]
     _ <- setSessionDynFlags dflags1
+#if __GLASGOW_HASKELL__ >= 1000
+      { backend = bytecodeBackend
+#else
       { backend = interpreterBackend
+#endif
       , ghcLink = LinkInMemory
       , importPaths = ["."]
       }
@@ -714,7 +722,12 @@ ghcHighlight sourceJS = fmap (toJSString . render) $ withState $ \st -> do
   let buf = stringToStringBuffer (fromJSString sourceJS)
   result <- inSession st $ do
     dflags0 <- getSessionDynFlags
-#if __GLASGOW_HASKELL__ >= 914
+#if __GLASGOW_HASKELL__ >= 1000
+    logger <- getLogger
+    let exts = supportedLanguagesAndExtensions (platformArchOS (targetPlatform dflags0))
+        (_, pragmas) = getOptions (initParserOpts dflags0) (initSourceErrorContext dflags0) exts buf "highlight.hs"
+        applyPragmas = parseDynamicFilePragma logger dflags0 pragmas
+#elif __GLASGOW_HASKELL__ >= 914
     logger <- getLogger
     let exts = supportedLanguagesAndExtensions (platformArchOS (targetPlatform dflags0))
         (_, pragmas) = getOptions (initParserOpts dflags0) exts buf "highlight.hs"
@@ -894,7 +907,13 @@ identsPlugin = defaultPlugin
                 | otherwise -> pure Nothing
             thingType = \case
               AnId i -> Just (pprSigmaType (idType i))
+#if __GLASGOW_HASKELL__ >= 1000
+              -- Its arrows are linear; they print as such only with
+              -- LinearTypes on, as the context comes from the flags.
+              AConLike (RealDataCon dc) -> Just (pprSigmaType (dataConWrapperType dc))
+#else
               AConLike (RealDataCon dc) -> Just (pprSigmaType (dataConDisplayType False dc))
+#endif
               -- A type's or a class's kind.
               ATyCon tc -> Just (ppr (tyConKind tc))
               _ -> Nothing

@@ -1,0 +1,511 @@
+{
+  "indexState": "2026-12-01T00:00:00Z",
+  "packages": "vector unordered-containers hashable primitive random QuickCheck aeson lens singletons singletons-th singletons-base",
+  "sources": [
+    {
+      "name": "OneTuple",
+      "version": "0.4.3",
+      "hash": "sha256-ZD0fSOY0gKxtA6jwq1l21mUnybQrH8qB0b83PRAJnGs=",
+      "revision": 0,
+      "cabalHash": "sha256-D1YgkzhQp4uEnAmIy/wiiKsydLiQhL9mgfUUFD0/gio=",
+      "flags": "+base-ge-4-15 +base-ge-4-16"
+    },
+    {
+      "name": "QuickCheck",
+      "version": "2.19.0.0",
+      "hash": "sha256-Hu+7X8zrRE6hRroGQHWGqGebdv94qXHMLIiPecKIFq0=",
+      "revision": 0,
+      "cabalHash": "sha256-j4YCulEOGVWMqOt+q/WDCYEGhQTZPbrEUl7LZp8XhAc=",
+      "flags": "-old-random +templatehaskell"
+    },
+    {
+      "name": "StateVar",
+      "version": "1.2.2",
+      "hash": "sha256-Xks52jlWVqWYJ7AoBQiq/ccDNXmLUOXW/VJZYCYlGCU=",
+      "revision": 0,
+      "cabalHash": "sha256-PAIsAEhf4WXjCA1dprPKnJsC9ixd7rxYTRs9EwnOZz4="
+    },
+    {
+      "name": "adjunctions",
+      "version": "4.4.4",
+      "hash": "sha256-IUCNm9PHQzG1V86GKB5ZL1ZGbhnSp+PzfkBlIDpmMUU=",
+      "revision": 0,
+      "cabalHash": "sha256-LYJ+3O72/+wMfHZ8/iFnLX2FhqpYVJwTUVziOzUKax0="
+    },
+    {
+      "name": "aeson",
+      "version": "2.3.3.0",
+      "hash": "sha256-itQsnBD2TVFTSmH+tQIc3WR5mbWny+FPA8W7kfbvg1M=",
+      "revision": 0,
+      "cabalHash": "sha256-l67wF9aHVg9qn6nncPKb1nKldyHqGvheD3fTorHD2Bc=",
+      "flags": "+ordered-keymap"
+    },
+    {
+      "name": "ansi-terminal",
+      "version": "1.1.5",
+      "hash": "sha256-nPCDzvLiuoikJfEyyKgr+pMetLDDgjKyAX+PzqLiMHM=",
+      "revision": 0,
+      "cabalHash": "sha256-QI2SMuUwTv6tcY+WE41tfrLaYIxhIcXA3GpxqDOxQyA=",
+      "flags": "-example"
+    },
+    {
+      "name": "ansi-terminal-types",
+      "version": "1.1.3",
+      "hash": "sha256-n8nOIVfxiJvZmk0iyfHGRYlZC+D3l8Pv5xyPoXoRpok=",
+      "revision": 0,
+      "cabalHash": "sha256-HWBh7OrzWp7SabgRd91MjGBAOkmVJvf2j9/6TseELn8="
+    },
+    {
+      "name": "assoc",
+      "version": "1.1.1",
+      "hash": "sha256-IxFJt/7wn13ZWvUSKGFeOyltvQ+q3soFPgZEpLE7D/Y=",
+      "revision": 2,
+      "cabalHash": "sha256-dmsQQO2lJVv88Q4amFnAbQ7WrQ4qyH7ZFbsDVXTRCuQ=",
+      "flags": "-tagged"
+    },
+    {
+      "name": "base-orphans",
+      "version": "0.9.4",
+      "hash": "sha256-CMwoOjE1D3vSiypdMa9pPuM38lk9PnIimZty3UlUxys=",
+      "revision": 0,
+      "cabalHash": "sha256-AB8rMJS3obAOn9XcxRmmK4sUehdUv1UPpCYB/4aOK2U="
+    },
+    {
+      "name": "bifunctors",
+      "version": "5.6.3",
+      "hash": "sha256-rXo1fwIvTHgMUFBA1z8cBqT9aXtKC6thI7vXO1XYEVw=",
+      "revision": 1,
+      "cabalHash": "sha256-WPHWbbce2d1wZI6soaCYayk1Szpptb/XKc4aiWdmRm4=",
+      "flags": "+tagged"
+    },
+    {
+      "name": "call-stack",
+      "version": "0.4.0",
+      "hash": "sha256-QwvPijQE9+VTGVc8C4B7E1aUbwyPKJuz2a+yecY2uHs=",
+      "revision": 0,
+      "cabalHash": "sha256-rETSwAkx3CCwF1DajJLsRD62OnIx6FUBiMsqwjhff+s="
+    },
+    {
+      "name": "character-ps",
+      "version": "0.1",
+      "hash": "sha256-It5x/eOLI20+kWioMrXh510ftPQChme990eztMjBUpw=",
+      "revision": 0,
+      "cabalHash": "sha256-s47RwHrknnRh5Eyh0Aycok0dywCEJMzZGZFvkv1I2f4="
+    },
+    {
+      "name": "colour",
+      "version": "2.3.7",
+      "hash": "sha256-HzsQVWdavk4zYoAMyb96ubkt/fIaH2yCslJhEnC+loA=",
+      "revision": 0,
+      "cabalHash": "sha256-YT3I1fblG6vlc5inQquNXClk+pi3c/O/bmpyt+h/HG4="
+    },
+    {
+      "name": "comonad",
+      "version": "5.0.10",
+      "hash": "sha256-6XOd8r9ZRJWAYqTqc73jvzXAh5zuCUTt9/Bb6/mT+cE=",
+      "revision": 0,
+      "cabalHash": "sha256-6GBuAQ4wb0EBkCbpSwZ2mTwXUmDR2JCORRiysGpAJys=",
+      "flags": "+containers +distributive +indexed-traversable"
+    },
+    {
+      "name": "contravariant",
+      "version": "1.5.6",
+      "hash": "sha256-ZfMmA1TuX9Hyx//FTP+Z0it5TCVPBTc0l5rTeCDm7+M=",
+      "revision": 0,
+      "cabalHash": "sha256-KI8dPm+zrc+fNvKP+hiWc/LxMDgSKW37JSNHitMd2eI=",
+      "flags": "+statevar"
+    },
+    {
+      "name": "data-fix",
+      "version": "0.3.4",
+      "hash": "sha256-jfBS0YwEernpIAU2qHmbWvOZfr7Luwkac4S2voQWqzc=",
+      "revision": 2,
+      "cabalHash": "sha256-IANgxJzIHPi4u99Jr9Su4D//0J0zlbCAp+fGX88B0xM="
+    },
+    {
+      "name": "distributive",
+      "version": "0.6.3",
+      "hash": "sha256-rusCiiPbn5sHPiSmvXZrebnVjCtAewa/MylsJ+kmS6o=",
+      "revision": 0,
+      "cabalHash": "sha256-nex81NxJMl9VGy8r8gBM/iRUshHliCJlzIeIDUOCsfg=",
+      "flags": "+tagged"
+    },
+    {
+      "name": "dlist",
+      "version": "1.0",
+      "hash": "sha256-Fz1jcyi7Fz/MNl8w0p/0qUKSoeDlVYrrPfwR3oFRARU=",
+      "revision": 2,
+      "cabalHash": "sha256-hUcnWUxagWqz0Q8VsbxP7a+eP30e9Reiu5AR8puiYdI=",
+      "flags": "-werror"
+    },
+    {
+      "name": "free",
+      "version": "5.2",
+      "hash": "sha256-coZ/fIkXMmN2Vzbo05XpQpHxqupibssdZz1yzpC5T4k=",
+      "revision": 8,
+      "cabalHash": "sha256-OcoBZF98Lwj/1kImiRxRS9ySSofaSPgV+f53wuCsEWQ="
+    },
+    {
+      "name": "hashable",
+      "version": "1.5.1.0",
+      "hash": "sha256-7Qt8EM6Syf/kVCDa3DjG0520hv82M/8TVnzJ9195sRI=",
+      "revision": 0,
+      "cabalHash": "sha256-FA/Fra0Wb3tSdWfL0m/0gejaSma9/IS+Pd8o2+tm8nU=",
+      "flags": "-arch-native -random-initial-seed"
+    },
+    {
+      "name": "indexed-traversable",
+      "version": "0.1.5",
+      "hash": "sha256-ZCNZfTUorGbFS+qrn1QIQpwKKbjLmMRaFkXyVa73/vA=",
+      "revision": 0,
+      "cabalHash": "sha256-8LG1FN/AhSgdC0uTOPwL0MHSXudzBvKhRP/gErCv74w=",
+      "flags": "+base-ge-4-18"
+    },
+    {
+      "name": "indexed-traversable-instances",
+      "version": "0.1.2.1",
+      "hash": "sha256-5p1B8jqVRjwuA67gM3Sk9InHL3vyNb4lFJnEzKlBH+w=",
+      "revision": 0,
+      "cabalHash": "sha256-dkYNBcw5M6IZYsd0RADSWUFEwAutwjyPin1d+9Obvm4="
+    },
+    {
+      "name": "integer-conversion",
+      "version": "0.1.1",
+      "hash": "sha256-wYFkoEgHMxD2NT68ZMkDe1KkuCmZY84F4Ce89g4iFVo=",
+      "revision": 2,
+      "cabalHash": "sha256-Ej0bCIQE8JdlAMaNgQWXiqLjKQjOVQjjKuvSN/BEfJ8="
+    },
+    {
+      "name": "integer-logarithms",
+      "version": "1.0.5",
+      "hash": "sha256-Zt/28fd4/h7GiROf4SXNTmqVZDc0xlHIker6LFBmlFk=",
+      "revision": 0,
+      "cabalHash": "sha256-hwzoCi5wTxebzaEu4QY4mkhBAPrBU0q/1YeqqlGXjms=",
+      "flags": "-check-bounds +integer-gmp"
+    },
+    {
+      "name": "invariant",
+      "version": "0.6.5",
+      "hash": "sha256-Ymvex8kl+w8ViW3Md2mSywCl/PmSEVKME+dTXnI5bjo=",
+      "revision": 0,
+      "cabalHash": "sha256-lvbuwxtevQTQncwS56T4abySDacjR7lXiw7L4SYSWDM="
+    },
+    {
+      "name": "kan-extensions",
+      "version": "5.2.8",
+      "hash": "sha256-922qRKgNQjyEnV+1UuKiCx4vR7Y4yImjTLGlvRqwjSE=",
+      "revision": 0,
+      "cabalHash": "sha256-IcWzY6FUJlFKy6Oszsor8NDWMnL93/1raWAQYJ70+jE="
+    },
+    {
+      "name": "lens",
+      "version": "5.3.6",
+      "hash": "sha256-00Xc8f2k1KEnuE1CY4ti94PPUnUL2P0UqxY3UQwQI8I=",
+      "revision": 0,
+      "cabalHash": "sha256-c9GizWPRlxDqUS1Uhpuho5X1m+lGutf2FoFUt8nnkHA=",
+      "flags": "-benchmark-uniplate -dump-splices +inlining -j +test-hunit +test-properties +test-templates +trustworthy"
+    },
+    {
+      "name": "network-uri",
+      "version": "2.6.4.2",
+      "hash": "sha256-nBiJcxJuiTJQuIHyDogR3KBsIjwjQCsG96Hy6ZV5cig=",
+      "revision": 1,
+      "cabalHash": "sha256-b/+1c3OWK1ZRotuLCvcyCYs78CmnztdqmFVhXeICZYg="
+    },
+    {
+      "name": "optparse-applicative",
+      "version": "0.19.0.0",
+      "hash": "sha256-zxau79ghcwx3OER/p8a3rafKHJzCVADWTvKDKU00WHE=",
+      "revision": 1,
+      "cabalHash": "sha256-TB3L2/JJj3zdiIJuh2QD23+NgZMZYgYOxMOlehhsbMM=",
+      "flags": "+process"
+    },
+    {
+      "name": "ordered-containers",
+      "version": "0.2.5",
+      "hash": "sha256-DO4YPny1sAkxiurvUuye7tRrlfJfRL0iZQqnKLFAWf4=",
+      "revision": 0,
+      "cabalHash": "sha256-SGQW7qpShUPAmtHI4stKIVwUCZL2Q6CD9gYoh0M+9pE="
+    },
+    {
+      "name": "parallel",
+      "version": "3.3.0.0",
+      "hash": "sha256-R8Ied42Ojr9leqcv0w4YnnH/3bGIZg6dCcqQYtdUF5E=",
+      "revision": 1,
+      "cabalHash": "sha256-ekuC062D449bO+RC7jLJ4XkFupqBM0n6dnB/0Dd+kao="
+    },
+    {
+      "name": "prettyprinter",
+      "version": "1.7.2",
+      "hash": "sha256-8E62/YZVEq2Gctoei/zqHDhFCfwvZixBt6w514mHBu4=",
+      "revision": 0,
+      "cabalHash": "sha256-46gC6pOdRlsuN7n6Cdjlu4i1d11tYt0uxsoytjQWZW0=",
+      "flags": "-buildreadme +text"
+    },
+    {
+      "name": "prettyprinter-ansi-terminal",
+      "version": "1.1.4",
+      "hash": "sha256-kSzTQNXCWDER4urrmqA7h1UcouPdeLv9NGdWufHmyf4=",
+      "revision": 0,
+      "cabalHash": "sha256-UYS6YAKmUN4zB1RzR+q6Gb3JuC62jpQ/QGgYyqIVzk8=",
+      "flags": "+text"
+    },
+    {
+      "name": "primitive",
+      "version": "0.9.1.0",
+      "hash": "sha256-RLTeQYE8e8Xbilf4fDYSoGm2UIaUYmi6FlCXJS69PXY=",
+      "revision": 1,
+      "cabalHash": "sha256-dWsiLHFbxu9bqB+mnNuqIMXFO+tvFvF0uLrMk6bSOfA="
+    },
+    {
+      "name": "profunctors",
+      "version": "5.6.3",
+      "hash": "sha256-ucb0JzaNLoEeTEi1kAUhhnJFj9LwCgLL77i+nHUcDvM=",
+      "revision": 0,
+      "cabalHash": "sha256-v9uMi4zUOQ4wIZIZ7a/2rn9ChRb3M48LfDnLFrhLrSw="
+    },
+    {
+      "name": "random",
+      "version": "1.3.1",
+      "hash": "sha256-2ECsg/JlsM+ipnj47HhifrUM+b4vBnxSyKQjnCm3GjU=",
+      "revision": 1,
+      "cabalHash": "sha256-9k0dvghzHRs0+mBNZYH4LTuVC5a+QHuU+1QrFmIAqyg="
+    },
+    {
+      "name": "reflection",
+      "version": "2.1.9",
+      "hash": "sha256-xqfV5BrQ7hoFxmCs9P00sh84Mw7sFl0ka3//s5jln7M=",
+      "revision": 1,
+      "cabalHash": "sha256-6vKNyYhHGKMG7R4MIVoks2xouKo75CVhf2bYhtQ/4eA=",
+      "flags": "-slow +template-haskell"
+    },
+    {
+      "name": "safe",
+      "version": "0.3.21",
+      "hash": "sha256-LIH+pCu+eexIh3QEPB7FTzDvugWd+aTzaBzoPYUAfwE=",
+      "revision": 1,
+      "cabalHash": "sha256-uSjqFkWHZ4gVWzjOhcfkbRV6G7QdKwX1dwsT1gvGo/c="
+    },
+    {
+      "name": "scientific",
+      "version": "0.3.10.0",
+      "hash": "sha256-HQloN7ppDKNxLyQ0cryfuxdXT48p9Mrzkag3OUAckBY=",
+      "revision": 0,
+      "cabalHash": "sha256-+zTJKCBm5/BFAlh2JjS+vhUnIJ7ucZMuHt5/aYV4u58=",
+      "flags": "-integer-simple"
+    },
+    {
+      "name": "semialign",
+      "version": "1.4",
+      "hash": "sha256-D1E4nlevZGBC3OwlEZYGF77ihXIxrCkSKM9O9mIalGQ=",
+      "revision": 0,
+      "cabalHash": "sha256-z228t3xdka+kRFcjtnAsIitMLr1/hxRm5/C9+o7XAHE=",
+      "flags": "+semigroupoids"
+    },
+    {
+      "name": "semigroupoids",
+      "version": "6.0.2",
+      "hash": "sha256-5IJY5JVCJF72xY1/QZqD0dGrkbAT2Sw7XIx8BI2qoS4=",
+      "revision": 1,
+      "cabalHash": "sha256-UsWjRv33Q4Bhj2f/eEmJ75B4SY273/CeTY4v7SAgLiw=",
+      "flags": "+comonad +containers +contravariant +tagged +unordered-containers"
+    },
+    {
+      "name": "singletons",
+      "version": "3.0.4",
+      "hash": "sha256-ATNLO48ffYvFnkE3Vvo7vKXzIv0yavf6wPfHnShanWU=",
+      "revision": 1,
+      "cabalHash": "sha256-THZcyH147MQ2zXcjHYfmRtEZ4d19DtAnwO3aqA4oRAE="
+    },
+    {
+      "name": "singletons-base",
+      "version": "3.5.1",
+      "hash": "sha256-aPvI4bZopmyO6nMBAiEjU34I+SlOkjeVutW4Hc1dBOI=",
+      "revision": 0,
+      "cabalHash": "sha256-OeRjFESiPERhNurrD/lT+FSXOTcuLwN2DvisaXzK6Wk="
+    },
+    {
+      "name": "singletons-th",
+      "version": "3.5.1",
+      "hash": "sha256-n2YTUsBXXINtFMH069iv4ZIcMbhowzbecyVAyGiIrIY=",
+      "revision": 0,
+      "cabalHash": "sha256-8p3hI7Vh+R+luSIYNYNNCNXhvNXlMVjAs0Mj6dMow4c="
+    },
+    {
+      "name": "splitmix",
+      "version": "0.1.3.2",
+      "hash": "sha256-ph1OizD1oWUm19MRcbZ0rnkk0iB/N4Bg0TNjvYeU3ow=",
+      "revision": 0,
+      "cabalHash": "sha256-pVfP9l7tH3Dzo7RoQjzVjnqalWTFzADHahPeZN7JvL0=",
+      "flags": "-optimised-mixer"
+    },
+    {
+      "name": "strict",
+      "version": "0.5.1",
+      "hash": "sha256-d3GSgMKoYxLnSCJ7+nMu6q4OffSNV6zDwuW3sHr+L4s=",
+      "revision": 1,
+      "cabalHash": "sha256-WMNzt8d0jLtKWmyMFQc/maHBCpqbtolKwz9Dpc25AfI="
+    },
+    {
+      "name": "syb",
+      "version": "0.7.4",
+      "hash": "sha256-3crKmD9noXDAz9vQN6Jod5iA4vm1f5MTXqzLauTF2j8=",
+      "revision": 0,
+      "cabalHash": "sha256-22+G2Bj3cyoss6eoz2MGQqkMn673oTvV2tE2UFd0YFs="
+    },
+    {
+      "name": "tagged",
+      "version": "0.8.11",
+      "hash": "sha256-sojPZ7zn3yshcX/CVMBd6o64FP7EEFnSY7pdgizYx14=",
+      "revision": 0,
+      "cabalHash": "sha256-KtqNLMM9zE7V4uvx/Ccnk7BKmEDZXkTPVW8kjAo6iUw=",
+      "flags": "+deepseq +template-haskell"
+    },
+    {
+      "name": "tasty",
+      "version": "1.5.5",
+      "hash": "sha256-X8Sam3Ymka+hh8TfDfENyVrxr3EvRV0gA5vGOv3zRyI=",
+      "revision": 0,
+      "cabalHash": "sha256-S/vHBGOC3YwQapB9MOHPwGhQK5Gmyyio+2Ycwz4gMS4=",
+      "flags": "+terminal-size +unix"
+    },
+    {
+      "name": "text-iso8601",
+      "version": "0.2.0.0",
+      "hash": "sha256-1ScdBUd72UbWKzGt9Ltus9ljwTWBxn5+V9Livf/L5O4=",
+      "revision": 1,
+      "cabalHash": "sha256-3+vi4lzU7pOQaCySCSQsOSgicED4tMencT0v24yIbjM="
+    },
+    {
+      "name": "text-short",
+      "version": "0.1.6.1",
+      "hash": "sha256-g2afQCNUJ0+83HUSZEOvczJnuVXkUfcsDG2Gro2odBY=",
+      "revision": 0,
+      "cabalHash": "sha256-MwsDek90wGnh7P4JCLr4+1JlJu819HkivWeuKz2IaGQ=",
+      "flags": "-asserts"
+    },
+    {
+      "name": "th-abstraction",
+      "version": "0.7.2.0",
+      "hash": "sha256-lGZUvNjqLf99AFgGGGGoyJi+mt3yDJLTz6U7Z55zdiI=",
+      "revision": 0,
+      "cabalHash": "sha256-OAgZ1uFGRb9mr5m26j09QwnFI8fQ7jduBngEJiLxwnI="
+    },
+    {
+      "name": "th-compat",
+      "version": "0.1.7",
+      "hash": "sha256-nibxIjDTiuVtz5T4wTl5ncO3N280NNNc50hHoKJP1f8=",
+      "revision": 0,
+      "cabalHash": "sha256-RJvgmk4/RupGRXAMAmYkxLbwZvUIGHMmwoTb3qiIS8k="
+    },
+    {
+      "name": "th-desugar",
+      "version": "1.19",
+      "hash": "sha256-e5upUwRhm2m3y4nSi9bs7qhHC3NeM77JapDPrJdzUNE=",
+      "revision": 0,
+      "cabalHash": "sha256-0KtLj1/mb45x4HOknAThQ7jJ5eVmppkHFv58s8v3f48="
+    },
+    {
+      "name": "th-expand-syns",
+      "version": "0.4.12.0",
+      "hash": "sha256-GOGZZzKcifN2z8nsBL14cYVM4McPgDoa8VUyvgDG7w8=",
+      "revision": 1,
+      "cabalHash": "sha256-1xUl+0GuCtJRs2RVveLeeJE/unuhR/UPKwNO6s9XsCY="
+    },
+    {
+      "name": "th-lift",
+      "version": "0.8.7",
+      "hash": "sha256-3RV8YmywsPpxraw2kDBa6vzPUDWD/OOHYoshD63GmAY=",
+      "revision": 0,
+      "cabalHash": "sha256-uR2kqr33U9cWvJqDjcvRL6jKU7qjTJyhZHLlr4wmQPY="
+    },
+    {
+      "name": "th-orphans",
+      "version": "0.13.17",
+      "hash": "sha256-nGf7SEyfHn92HtfeRT9zwIfExGEj2b9BqQOBVqpekGI=",
+      "revision": 0,
+      "cabalHash": "sha256-PYHS2IChpBSjjqZuYqrKxskHyXdrymmC4/gUxO18oso="
+    },
+    {
+      "name": "th-reify-many",
+      "version": "0.1.10",
+      "hash": "sha256-nSUOYSQvL7iH3tydKMAUGDL/JW5jvrwr9av/gQN75KU=",
+      "revision": 0,
+      "cabalHash": "sha256-GCfc/7DJ8hTpc5BT/ICGgzNuplw3Sf8tYUjbGJy70qQ="
+    },
+    {
+      "name": "these",
+      "version": "1.2.1",
+      "hash": "sha256-F9bZMzZe2r+AGhaELBQDvdN8xTAPqi/MqYDezasi5N4=",
+      "revision": 3,
+      "cabalHash": "sha256-uhrsmlAusrP5DvJU9CBGijxOW5t+gyTj3ccDUUPJJkA="
+    },
+    {
+      "name": "time-compat",
+      "version": "1.9.9",
+      "hash": "sha256-kPrd7VPPnBWFXuv4CelTavj4XQDjK4L3yLUG0vrffCU=",
+      "revision": 1,
+      "cabalHash": "sha256-DCkeDDyH7giyUXEHtikBsQKgQNyGIDtTvfB6lv9WMuA="
+    },
+    {
+      "name": "transformers-base",
+      "version": "0.4.6.1",
+      "hash": "sha256-tD3js7nWWNUE6KAwk1ZgLdxTyNrT/bvDNZq8tUObQdg=",
+      "revision": 0,
+      "cabalHash": "sha256-Ccn413/Mw+kDezWF8Gj/YVbPmwSZMtvECCjzeoSbjh0=",
+      "flags": "+orphaninstances"
+    },
+    {
+      "name": "transformers-compat",
+      "version": "0.8",
+      "hash": "sha256-8FwhRe6Nd+13OQjSenfH+L5NlBmvkKdXB2t5nEoZTag=",
+      "revision": 0,
+      "cabalHash": "sha256-JG0tVcSXBZL7aNnZKC0a9xlymvGog8HFt0/dSdUIZtw=",
+      "flags": "-five +five-three +generic-deriving +mtl"
+    },
+    {
+      "name": "unbounded-delays",
+      "version": "0.1.1.1",
+      "hash": "sha256-Wa1+U7/jL/vw5wOzFJDUHRTHDkdF7UnorfWS7WjdYYU=",
+      "revision": 0,
+      "cabalHash": "sha256-16KknxW9/yqL29dvnSBFgOpL5ane9QDGNx1R2BEcvL4="
+    },
+    {
+      "name": "unordered-containers",
+      "version": "0.2.21.1",
+      "hash": "sha256-6KwjAgrBTH+H6PbxBP45acItTBjkH19icMhQucA6J5o=",
+      "revision": 0,
+      "cabalHash": "sha256-Vv8FZd+ijH6lHbQn0apb99Fx9aWWro01e5OJGpsc3Aw=",
+      "flags": "-debug"
+    },
+    {
+      "name": "uuid-types",
+      "version": "1.0.6.1",
+      "hash": "sha256-nwDyeLlxEQS2rMFATZ8NRcEYO0mHz5wHQDvrwFwMMCQ=",
+      "revision": 0,
+      "cabalHash": "sha256-leW8eeNQPJvX5o8MdjlAB0TIJAdKCi4OTHQ4ohyMTU8="
+    },
+    {
+      "name": "vector",
+      "version": "0.13.2.0",
+      "hash": "sha256-KPIDx4bL+Kxtw/6jN47DbzQXPVBftKHdYPyEGK2RxCM=",
+      "revision": 5,
+      "cabalHash": "sha256-PsEt5YDuMc6sibMU/QC1BX7UAZjAs9np2vpUwZQeaUI=",
+      "flags": "+boundschecks -internalchecks -unsafechecks -wall"
+    },
+    {
+      "name": "vector-stream",
+      "version": "0.1.0.1",
+      "hash": "sha256-0PUHM0vepUMaLwf1Jal/KedlIsMiEPXebVorTx1Cv3w=",
+      "revision": 4,
+      "cabalHash": "sha256-SDvm3xPHIWmpF2QFiWZvn+znvqn6E/zUHQUtqzfqKJ4="
+    },
+    {
+      "name": "witherable",
+      "version": "0.5",
+      "hash": "sha256-SENMweRlsTy8ATOpDD7A2CfJO3fOlYB/4KOLZfSRjNE=",
+      "revision": 2,
+      "cabalHash": "sha256-pWAEMd9dKX8JjDIsf7wuzoBORK3guyAiqDjeJGBNYnU="
+    }
+  ]
+}

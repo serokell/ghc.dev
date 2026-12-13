@@ -533,11 +533,11 @@
       },
       "locked": {
         "host": "gitlab.haskell.org",
-        "lastModified": 1796598245,
-        "narHash": "sha256-dIRqkqTXK8Ze0JA/GzIT348/ArVJ8VYESeIcBpU90j4=",
+        "lastModified": 1796942969,
+        "narHash": "sha256-F7RLLlhDYE60P1oTzqZewC8Zsy5Un5FN0aTRHHUGb4I=",
         "owner": "haskell-wasm",
         "repo": "ghc-wasm-meta",
-        "rev": "6900cbe85411a6ee8a0b39b6696f224356b1f134",
+        "rev": "4890c0fd6025b961956f0371e25053c4d8500340",
         "type": "gitlab"
       },
       "original": {
@@ -745,6 +745,24 @@
         "owner": "input-output-hk",
         "repo": "haskell.nix",
         "type": "github"
+      }
+    },
+    "head-hackage": {
+      "flake": false,
+      "locked": {
+        "host": "gitlab.haskell.org",
+        "lastModified": 1789992614,
+        "narHash": "sha256-TNOKwoYfmPi0vjCCuuRcO9nCAUfv0PqtH1RSck+lMHc=",
+        "owner": "ghc",
+        "repo": "head.hackage",
+        "rev": "169dc14275b93f44402de410550ee34012d945e5",
+        "type": "gitlab"
+      },
+      "original": {
+        "host": "gitlab.haskell.org",
+        "owner": "ghc",
+        "repo": "head.hackage",
+        "type": "gitlab"
       }
     },
     "hls-1.10": {
@@ -1722,6 +1740,7 @@
       "inputs": {
         "browser-wasi-shim": "browser-wasi-shim",
         "ghc-wasm-meta": "ghc-wasm-meta",
+        "head-hackage": "head-hackage",
         "nixpkgs": "nixpkgs_2",
         "serokell-nix": "serokell-nix",
         "terranix": "terranix"

@@ -2,7 +2,7 @@
   import { onMount, tick, type Snippet } from "svelte";
   import Editor from "./Editor.svelte";
   import CompilerInfo from "./CompilerInfo.svelte";
-  import { isHaskellFile, shortVersion, stem, type CompilerInfo as Info, type Diagnostic, type Highlights, type Ident } from "./compiler";
+  import { isHaskellFile, stem, type CompilerInfo as Info, type Diagnostic, type Highlights, type Ident } from "./compiler";
   import { sentences } from "./text";
   import type { CompileStatus, EditorModule, TrashedModule } from "./types";
   import { onTabMove, type TabMove } from "./vim";
@@ -262,7 +262,7 @@
       >
         <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v4M8 4.8v.1" /></svg>
         <!-- One flex item, so that the version shares the label's baseline. -->
-        <span class="tab-label">Info <span class="info-version">{shortVersion(compiler.ghcVersion)}</span></span>
+        <span class="tab-label">Info <span class="info-version">{compiler.release}</span></span>
       </button>
     {/if}
   </div>

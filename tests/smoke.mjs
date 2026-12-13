@@ -128,8 +128,9 @@ await test("the example loads, with every dump", async () => {
   assert.match(nested.dumps["A/B.hs"]["-ddump-simpl"], /^b\b/m);
   // The tests that follow run the example.
   assert.equal((await ghc.load(example)).ok, true);
-  assert.match(r.messages, /Compiling Shapes +\( Shapes\.hs, interpreted \)/);
-  assert.match(r.messages, /Compiling Main +\( Main\.hs, interpreted \)/);
+  // From 10.0, -v1 hides the source paths.
+  assert.match(r.messages, /Compiling Shapes(?: +\( Shapes\.hs, interpreted \))?\n/);
+  assert.match(r.messages, /Compiling Main(?: +\( Main\.hs, interpreted \))?\n/);
 });
 
 await test("the example runs, reading stdin", async () => {

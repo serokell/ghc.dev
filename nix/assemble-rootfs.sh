@@ -32,6 +32,7 @@ mkdir -p "$out/ghc/lib" "$out/clib"
       -o -name 'DerivedConstants.h' \
       -o -path './package.conf.d/*.conf' \
       -o -name settings -o -name 'llvm-*' \
+      -o -path './targets/*.target' \
     \) -print0 \
   | cpio --null --quiet -pdL "$out/ghc/lib"
 )
@@ -40,9 +41,10 @@ if [[ -n ${hackage:-} ]]; then
 fi
 chmod -R u+w "$out"
 
-# Store paths mean nothing in the browser (the C toolchain in settings, the
-# C++ library in the package DB); the interpreter never uses them.
-find "$out/ghc/lib" -maxdepth 2 \( -name settings -o -name '*.conf' \) -print0 \
+# Store paths mean nothing in the browser (the C toolchain in settings, or
+# from 10.0 in targets/default.target, the C++ library in the package DB);
+# the interpreter never uses them.
+find "$out/ghc/lib" -maxdepth 2 \( -name settings -o -name '*.target' -o -name '*.conf' \) -print0 \
   | xargs -0 sed -i -E 's|/nix/store/[a-z0-9]{32}-[^/" ]*|/unavailable|g'
 # Nor can dyld follow "..": GHC passes it a library's path as the package DB
 # has it, and the boot packages have ${pkgroot}/../lib, which is ${pkgroot}.
