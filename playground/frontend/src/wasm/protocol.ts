@@ -1,5 +1,6 @@
 // Messages between the page (worker-client.svelte.ts) and the worker.
 
+import type { Completions } from "../lib/completion";
 import type { FlagStates, GhciOutput, Highlights, Inputs, LoadOutput, Module, ModuleHeader, RunResult } from "../lib/compiler";
 
 // The Cache API cache that keeps the downloaded rootfs layers, by URL.
@@ -9,9 +10,13 @@ export const rootfsCache = "ghc-rootfs";
 export interface Calls {
   // rootfsUrls: the compiler's rootfs layers, in order. keep: the layers of
   // every compiler on offer, which stay cached; others (from earlier
-  // deploys) are deleted.
-  boot: { args: { rootfsUrls: string[]; runtimeUrl: string; keep: string[] }; result: null };
-  load: { args: { modules: Module[]; flags: string[] }; result: LoadOutput };
+  // deploys) are deleted. The answer has GHC's flags, which the client
+  // adds to each load's completions.
+  boot: { args: { rootfsUrls: string[]; runtimeUrl: string; keep: string[] }; result: { flags: string[] } };
+  load: {
+    args: { modules: Module[]; flags: string[] };
+    result: Omit<LoadOutput, "completions"> & { completions: Omit<Completions, "flags"> | null };
+  };
   run: { args: { inputs: Inputs }; result: Omit<RunResult, "ms"> };
   // names: as in GhciResult.
   ghci: { args: { input: string; inputs: Inputs }; result: GhciOutput & { names: string[] | null } };

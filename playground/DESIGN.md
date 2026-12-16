@@ -149,8 +149,19 @@ if there is one, else every module, plus the Prelude.
   GHCi's abbreviations (`:t`, `:i`, `:bro`). `:reload` (`:r`), or the
   button left of Reset, runs the cells again from fresh bindings, as for
   IO actions; it isn't kept as a cell.
+- **`:set` and `:unset`** (`:se`, `:uns`) set GHC's flags for the
+  notebook's lines (`:set -XMagicHash`, `:unset -fprint-explicit-foralls`,
+  `:set -ddump-ds`, whose dumps show in the cell), and GHCi's `+t` and
+  `+s`. `:set args` and `:set prog` take the place of the Inputs tab's
+  arguments and of the program's name, for the lines after. `:set` alone
+  shows what is set. The flags are the notebook's only, as with GHCi's
+  `:seti`: the modules compile with their own. What `:set` sets lasts as
+  the bindings do, so a cell that sets it sets it again when the cells
+  run again.
 - **Completion**, as GHCi's Tab: commands after `:`, modules after `import`
-  and `:browse`, and otherwise the names in scope, qualified ones too.
+  and `:browse`, GHC's flags and GHCi's options after `:set` and `:unset`
+  (only the flags it can undo), and otherwise the names in scope, qualified
+  ones too.
   The rest of the shortest match shows shaded after the caret, and Tab
   takes it. Nothing is completed in strings or comments.
 - The arrows on the first or last line browse the history. An earlier
@@ -243,6 +254,7 @@ Arguments and results are JSON strings, in the shapes of `compiler.ts`.
 | `ghcInterrupt` | Throws `UserInterrupt` to the running statement. |
 | `ghcHeader`, `ghcHighlight` | Parse a module, for its name and for highlighting. |
 | `ghcFlagStates` | Which offered flags the chosen ones turn on or off. |
+| `ghcFlags` | GHC's flags, for completion after `:set`. |
 
 Decisions in it:
 
@@ -251,7 +263,10 @@ Decisions in it:
   it, for Messages, and keeps its span, severity, code and message, for
   the editor. Nothing parses GHC's printed output.
 - **Dumps through a dump hook**, kept by module and by flag. A failing
-  module's earlier stages are already dumped, so they're kept.
+  module's earlier stages are already dumped, so they're kept. A notebook
+  line's dumps (`:set -ddump-ds`) go on to GHC's own dump action instead,
+  which prints them through the log hook, among the messages, where GHC
+  makes them, as GHCi does.
 - **Identifiers through a plugin.** A typechecker plugin builds the HIE AST
   of each module that typechecks and keeps each identifier's span, type,
   Unique and module, for the editor's hover.
@@ -270,8 +285,14 @@ Decisions in it:
   GHC hands control back to JavaScript while it computes, which is how the
   interrupt gets through. GHC's own work (a load) can't be interrupted.
 - **GHCi's commands are reimplemented** for the few the notebook offers
-  (`:type`, `:kind`, `:info`, `:browse`), following GHCi's code, since GHCi's
-  UI isn't part of the `ghc` library.
+  (`:type`, `:kind`, `:info`, `:browse`, `:set`, `:unset`), following GHCi's
+  code, since GHCi's UI isn't part of the `ghc` library.
+- **`:set` sets the interactive context's flags**, not the session's, so
+  that the notebook doesn't change how the modules compile, and every load
+  and reset forgets them with the bindings. Package flags are refused:
+  every package is exposed already, and a new package would need the
+  session's flags. GHCi's other options (`+t`, `+s`) and `:set args` are
+  the driver's, and are forgotten at the same moments.
 
 ### The worker and the client
 
@@ -340,7 +361,9 @@ that the Node smoke test runs the same code as the browser.
   `nix build .#playground-spec-pdf` typesets it with TLATeX.
 - **Completion is matched in the page.** Each load sends the names in
   scope and the importable modules once; a notebook line that changes the
-  names in scope sends them again. The page matches the word at the caret
+  names in scope sends them again. GHC's flags, which change only with
+  the compiler, come once with its boot, and the client adds them to each
+  load's. The page matches the word at the caret
   against them, so typing never waits on GHC.
 - **Links** put the whole project in the URL's fragment, as JSON,
   compressed with raw deflate and written in base64url, after a version

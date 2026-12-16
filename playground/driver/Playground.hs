@@ -22,14 +22,18 @@ import Control.Exception
 import Control.Monad
 import Control.Monad.IO.Class
 import Data.Char (isAlphaNum, isSpace, isUpper, ord)
+import Data.Containers.ListUtils (nubOrd)
+import Data.Either (partitionEithers)
 import Data.Data (Data, cast, gmapQ, gmapQi, tyConName, typeOf, typeRepTyCon)
 import Data.Foldable (toList)
 import Data.Function (on)
 import Data.IORef
-import Data.List (intersperse, isPrefixOf, sortBy, sortOn, stripPrefix, (\\))
+import Data.List (dropWhileEnd, intersperse, isPrefixOf, partition, sortBy, sortOn, stripPrefix, (\\))
 import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe)
+import GHC.Clock (getMonotonicTime)
+import Numeric (showFFloat)
 import System.Directory (createDirectoryIfMissing, setCurrentDirectory)
-import System.Environment (withArgs)
+import System.Environment (withArgs, withProgName)
 import qualified System.Environment.Blank as Blank
 import System.Exit (ExitCode (..))
 import System.IO
@@ -42,25 +46,29 @@ import GHC.Driver.Config.Parser (initParserOpts)
 import GHC.Data.StringBuffer (stringToStringBuffer)
 import GHC.Parser (parseHeader)
 import qualified GHC.Parser as Parser
-import GHC.Parser.Header (getOptions)
+import GHC.Parser.Header (getOptions, toArgs)
 #if __GLASGOW_HASKELL__ >= 914
 import GHC.Driver.Session (dopt, gopt_set, parseDynamicFilePragma, supportedLanguagesAndExtensions, xopt_unset)
 import GHC.Platform (platformArchOS)
 #else
 import GHC.Driver.Session (dopt, gopt_set, parseDynamicFilePragma, xopt_unset)
 #endif
+import GHC.Driver.Session (FlagSpec (..), allNonDeprecatedFlags, defaultDynFlags, fFlags, flagSuggestions, lang_set, packageFlagsChanged, settings, wWarningFlags, wopt, xFlags, xopt)
+import GHC.Driver.Config.Diagnostic (initDiagOpts, initPrintConfig)
+import GHC.Driver.Errors (printOrThrowDiagnostics)
+import GHC.Driver.Errors.Types (GhcMessage (GhcDriverMessage))
 import GHC.Types.Name.Occurrence (isDataOcc, isTcOcc, occNameString)
 import GHC.Types.Name.Reader (rdrNameOcc)
 import GHC.Unit.State (listVisibleModuleNames)
 import GHC.Parser.Lexer (ParseResult (..), initParserState, unP)
 import GHC.Types.SrcLoc (mkRealSrcLoc)
-import GHC.Driver.Flags (DumpFlag (..))
+import GHC.Driver.Flags (DumpFlag (..), defaultLanguage)
 import qualified GHC.Data.EnumSet as EnumSet
 import GHC.Core.TyCo.Ppr (pprSigmaType)
 import GHC.Data.FastString (mkFastString, unpackFS)
 import GHC.Driver.Env (HscEnv (..), hsc_units)
 import GHC.Driver.Monad (Session (..), modifySession, reflectGhc, reifyGhc)
-import GHC.Runtime.Context (emptyInteractiveContext)
+import GHC.Runtime.Context (emptyInteractiveContext, setInteractivePrintName)
 import GHC.Types.Error (DiagnosticCode (..), MessageClass (..))
 import GHC.Iface.Type (AltPpr (..), ShowForAllFlag (..), ShowHowMuch (..), ShowSub (..))
 import GHC.Types.Name (getOccString, isSymOcc, pprInfixName)
@@ -89,7 +97,7 @@ import GHC.Driver.Env (lookupType)
 import GHC.Types.Name (nameModule_maybe, nameUnique, wiredInNameTyThing_maybe)
 import GHC.Types.Name.Env (lookupNameEnv, mkNameEnv)
 import GHC.Types.TypeEnv (lookupTypeEnv)
-import GHC.Utils.Outputable (SDoc, renderWithContext, ppr, (<+>), ($$), text, dcolon, empty, neverQualify, vcat)
+import GHC.Utils.Outputable (SDoc, renderWithContext, ppr, (<+>), ($$), text, dcolon, empty, nest, neverQualify, vcat)
 
 foreign export javascript "ghcInit" ghcInit :: JSString -> IO ()
 foreign export javascript "ghcLoad" ghcLoad :: JSString -> JSString -> IO JSString
@@ -99,6 +107,7 @@ foreign export javascript "ghcReset" ghcReset :: IO ()
 foreign export javascript "ghcHeader" ghcHeader :: JSString -> IO JSString
 foreign export javascript "ghcHighlight" ghcHighlight :: JSString -> IO JSString
 foreign export javascript "ghcFlagStates" ghcFlagStates :: JSString -> JSString -> IO JSString
+foreign export javascript "ghcFlags" ghcFlags :: IO JSString
 foreign export javascript "ghcInterrupt" ghcInterrupt :: IO ()
 
 workDir, runDir :: FilePath
@@ -123,13 +132,22 @@ data Capture = Capture
   { capMessages :: Maybe Handle
   , capDiagnostics :: [Diagnostic]   -- newest first
   -- By flag and dump prefix (the module's source path without its
-  -- extension, and a dot: A/B.), newest first.
+  -- extension, and a dot: A/B.), newest first; with KeepDumps.
   , capDumps :: [(DumpFlag, FilePath, String)]
+  , capDumping :: Dumps
   }
+
+-- What becomes of the dumps that GHC makes during a command.
+data Dumps
+  -- Kept by flag and module, for the Dumps tab (a load's).
+  = KeepDumps
+  -- Printed with the messages, where GHC makes them, as GHCi prints them
+  -- (a notebook line's, with :set -ddump-ds).
+  | PrintDumps
 
 {-# NOINLINE capture #-}
 capture :: IORef Capture
-capture = unsafePerformIO (newIORef (Capture Nothing [] []))
+capture = unsafePerformIO (newIORef (Capture Nothing [] [] KeepDumps))
 
 ghcInit :: JSString -> IO ()
 ghcInit libdirJS = modifyMVar_ state $ \_ -> do
@@ -161,7 +179,7 @@ ghcInit libdirJS = modifyMVar_ state $ \_ -> do
       , ghcLink = LinkInMemory
       , importPaths = ["."]
       }
-    modifyLogger (pushDumpHook (const dumpHook) . pushLogHook (const logHook))
+    modifyLogger (pushDumpHook dumpHook . pushLogHook (const logHook))
     modifySession $ \env -> env
       { hsc_plugins = (hsc_plugins env)
           { staticPlugins = [StaticPlugin (PluginWithArgs identsPlugin []) False] }
@@ -214,9 +232,14 @@ logHook flags cls srcSpan doc = do
       SevWarning -> Just "warning"
       SevIgnore -> Nothing
 
-dumpHook :: DumpAction
-dumpHook flags _ flag title _ doc =
-  modifyIORef' capture $ \c -> c { capDumps = (flag, log_dump_prefix flags, rendered) : capDumps c }
+-- The dump action it replaces is GHC's own, which prints the dump with
+-- the messages, through logHook.
+dumpHook :: DumpAction -> DumpAction
+dumpHook printDump flags style flag title format doc = do
+  cap <- readIORef capture
+  case capDumping cap of
+    PrintDumps -> printDump flags style flag title format doc
+    KeepDumps -> modifyIORef' capture $ \c -> c { capDumps = (flag, log_dump_prefix flags, rendered) : capDumps c }
   where
     -- A trace is many dumps without a title, a line or a few each.
     rendered =
@@ -224,15 +247,15 @@ dumpHook flags _ flag title _ doc =
         ++ renderWithContext (log_default_dump_context flags) doc
 
 -- Run an action, capturing what GHC logs. Returns GHC's printed output too.
-capturing :: IO a -> IO (a, String, Capture)
-capturing act = do
+capturing :: Dumps -> IO a -> IO (a, String, Capture)
+capturing dumping act = do
   let path = runDir ++ "/messages"
   h <- openFile path WriteMode
   hSetEncoding h utf8
-  writeIORef capture (Capture (Just h) [] [])
+  writeIORef capture (Capture (Just h) [] [] dumping)
   a <- act `finally` hClose h
   cap <- readIORef capture
-  writeIORef capture (Capture Nothing [] [])
+  writeIORef capture (Capture Nothing [] [] KeepDumps)
   messages <- readFileStrict path
   pure (a, messages, cap)
 
@@ -265,7 +288,7 @@ ghcLoad filesJS flagsJS = fmap (toJSString . render) $ withState $ \st -> do
       -- GHC finds a .hs-boot file next to its module.
       sources = filter (not . (".hs-boot" `isSuffixOf'`)) files
   writeIORef identsFound []
-  ((owner, (ok, hasMain, context, completions)), messages, cap) <- capturing $ inSession st $ do
+  ((owner, (ok, hasMain, context, completions)), messages, cap) <- capturing KeepDumps $ inSession st $ do
     resetInteractive
     (ok, owner) <- withFlags extra $ handleSourceError (\e -> printException e >> pure Failed) $ do
       -- A file whose path spells a module's name (Data/Shape.hs) is a
@@ -329,7 +352,6 @@ ghcLoad filesJS flagsJS = fmap (toJSString . render) $ withState $ \st -> do
     fileOf sources prefix =
       let base = fromMaybe prefix (stripPrefix "./" prefix)
       in fromMaybe base (listToMaybe [f | f <- sources, f == base ++ "hs"])
-    nubOrd = foldr (\x seen -> x : filter (/= x) seen) []
 
 -- The module a Haskell file's path spells ("Data/Shape.hs" -> "Data.Shape"),
 -- if it spells one ("data/shape.hs" doesn't). As moduleName in
@@ -434,12 +456,14 @@ iiModule = IIModule
 iiModule = IIModule . moduleName
 #endif
 
--- Forget GHCi's bindings.
+-- Forget GHCi's bindings, and what :set set: its flags are the
+-- interactive context's.
 resetInteractive :: Ghc ()
 resetInteractive = do
   env <- getSession
   dflags <- getSessionDynFlags
   setSession env { hsc_IC = emptyInteractiveContext dflags }
+  liftIO (writeIORef ghciOptions defaultOptions)
 
 ----------------------------------------------------------------------
 -- run
@@ -448,7 +472,7 @@ resetInteractive = do
 -- worker as it is written.
 ghcRun :: IO JSString
 ghcRun = fmap (toJSString . render) $ withState $ \st -> do
-  (exitCode, _, _) <- capturing $ withInputs $ withStdio $ \stderrH -> do
+  (exitCode, _, _) <- capturing KeepDumps $ withInputs $ withStdio $ \stderrH -> do
     r <- inSession st (interruptibly (execStmt "main" execOptions))
     case r of
       ExecComplete (Right _) _ -> pure 0
@@ -527,8 +551,12 @@ swapping target with act = case (target, with) of
 ghcGhci :: JSString -> IO JSString
 ghcGhci inputJS = fmap (toJSString . render) $ withState $ \st -> do
   let input = dropWhile isSpace (fromJSString inputJS)
+  -- :set args and :set prog, over the Inputs tab's.
+  o <- readIORef ghciOptions
+  let setInputs = maybe id withArgs (optArgs o) . maybe id withProgName (optProg o)
   -- What the line prints goes to the worker as it is written, after this.
-  (reply, messages, _) <- capturing $ withInputs $ withStdio $ \stderrH ->
+  -- With its dumps where GHC makes them, among the messages.
+  (reply, messages, _) <- capturing PrintDumps $ withInputs $ setInputs $ withStdio $ \stderrH ->
     inSession st (ghci stderrH input)
       `catch` \(e :: SomeException) -> pure (displayException e ++ "\n")
   names <- inSession st namesInScope
@@ -552,38 +580,66 @@ ghci stderrH input
         showForUser . vcat . intersperse (text "") =<< mapM infoDoc (words names)
   -- Unqualified, as the module being browsed sees its names.
   | Just m <- command "browse" 3 = browseDoc m >>= showWith neverQualify
+  -- :s is :script, and :un :unadd.
+  | Just str <- command "set" 2 = setCmd str
+  | Just str <- command "unset" 3 = unsetCmd str
   | ":" `isPrefixOf` input = pure ("unknown command: " ++ takeWhile (not . isSpace) input ++ "\n")
   | all isSpace input = pure ""
   | otherwise = handleSourceError (\e -> printException e >> pure "") $ do
-      opts <- initParserOpts <$> getSessionDynFlags
-      if isImport opts input
+      o <- liftIO (readIORef ghciOptions)
+      start <- liftIO getMonotonicTime
+      -- With the flags that :set set.
+      opts <- initParserOpts <$> getInteractiveDynFlags
+      -- The names that the line bound and what it allocated, if it ran
+      -- to the end; as GHCi has them, a declaration or an import
+      -- allocates nothing.
+      done <- if isImport opts input
         then do
           decl <- parseImportDecl input
           ctx <- getContext
           setContext (ctx ++ [IIDecl decl])
-          pure ""
+          pure (Just ([], 0))
         else if isDecl opts input && not (isStmt opts input)
-          then "" <$ runDecls input
+          then (\bound -> Just (bound, 0)) <$> runDecls input
           else do
             r <- interruptibly (execStmt input execOptions)
             case r of
+              ExecComplete (Right bound) allocs -> pure (Just (bound, allocs))
               ExecComplete (Left e) _
-                | Just UserInterrupt <- fromException e -> liftIO (hPutStrLn stderrH "Interrupted.")
-                | otherwise -> liftIO (hPutStrLn stderrH ("*** Exception: " ++ displayException e))
-              _ -> pure ()
-            pure ""
+                | Just UserInterrupt <- fromException e -> Nothing <$ liftIO (hPutStrLn stderrH "Interrupted.")
+                | otherwise -> Nothing <$ liftIO (hPutStrLn stderrH ("*** Exception: " ++ displayException e))
+              ExecBreak {} -> pure Nothing
+      end <- liftIO getMonotonicTime
+      -- +t and +s, after what the line printed, as GHCi prints them.
+      forM_ done $ \(bound, allocs) -> do
+        when (optTypes o) $ do
+          let byName a b = compare (getOccString a) (getOccString b) <> leftmost_smallest (nameSrcSpan a) (nameSrcSpan b)
+              toHeader = ShowSub { ss_how_much = ShowHeader (AltPpr Nothing), ss_forall = ShowForAllWhen }
+          things <- catMaybes <$> mapM lookupName (sortBy byName bound)
+          forM_ things $ \thing -> showForUser (pprTyThing toHeader thing) >>= liftIO . hPutStr stdout
+        when (optStats o) $
+          liftIO $ hPutStrLn stdout $
+            "(" ++ showFFloat (Just 2) (end - start) " secs, " ++ thousands (toInteger allocs) ++ " bytes)"
+      pure ""
   where
     -- A command, or a prefix of it at least `shortest` long, as GHCi
     -- accepts (:i for :info; :bro for :browse, since :b is :break).
     command name shortest = case words input of
       (':' : c) : _ | length c >= shortest, c `isPrefixOf` name ->
-        Just (dropWhile isSpace (drop (length c + 1) input))
+        Just (dropWhileEnd isSpace (dropWhile isSpace (drop (length c + 1) input)))
       _ -> Nothing
-    showForUser doc = getNamePprCtx >>= (`showWith` doc)
+    thousands n = reverse (separate (reverse (show n)))
+      where separate s = case splitAt 3 s of
+              (chunk, rest@(_ : _)) -> chunk ++ "," ++ separate rest
+              (chunk, []) -> chunk
 
+showForUser :: SDoc -> Ghc String
+showForUser doc = getNamePprCtx >>= (`showWith` doc)
+
+-- With the flags that :set set.
 showWith :: NamePprCtx -> SDoc -> Ghc String
 showWith ctx doc = do
-  dflags <- getSessionDynFlags
+  dflags <- getInteractiveDynFlags
   units <- hsc_units <$> getSession
   pure (showSDocForUser dflags units ctx doc ++ "\n")
 
@@ -643,6 +699,165 @@ browseDoc arg = do
             , ss_forall = ShowForAllWhen
             }
       pure $ vcat [pprTyThing showExported t | t <- things, not (hasParent t)]
+
+----------------------------------------------------------------------
+-- :set and :unset
+
+-- What :set sets besides flags: GHCi's options (+t and +s) and the
+-- arguments and program name that a line sees, in place of the
+-- Inputs tab's. Forgotten with GHCi's bindings (resetInteractive), as the
+-- flags are.
+data Options = Options
+  { optTypes :: Bool
+  , optStats :: Bool
+  , optArgs :: Maybe [String]
+  , optProg :: Maybe String
+  }
+
+defaultOptions :: Options
+defaultOptions = Options False False Nothing Nothing
+
+{-# NOINLINE ghciOptions #-}
+ghciOptions :: IORef Options
+ghciOptions = unsafePerformIO (newIORef defaultOptions)
+
+modifyOptions :: (Options -> Options) -> Ghc ()
+modifyOptions = liftIO . modifyIORef' ghciOptions
+
+-- What GHCi's :set takes that the notebook has no use for.
+unsupportedSettings :: [String]
+unsupportedSettings = ["prompt", "prompt-cont", "prompt-function", "prompt-cont-function", "editor", "stop", "local-config"]
+
+-- :set, as GHCi's setCmd. Flags go to the interactive context only, as
+-- with :seti, so that the modules compile as they would without the
+-- notebook; and they last as GHCi's bindings do, until the next load or
+-- reset, after which the notebook runs its cells again.
+setCmd :: String -> Ghc String
+setCmd str = case break isSpace str of
+  ("", _) -> showOptions False
+  ("-a", "") -> showOptions True
+  ("args", rest) -> withArguments rest $ \args -> "" <$ modifyOptions (\o -> o { optArgs = Just args })
+  ("prog", rest) -> withArguments rest $ \case
+    [prog] -> "" <$ modifyOptions (\o -> o { optProg = Just prog })
+    _ -> pure "syntax: :set prog <progname>\n"
+  (setting, _) | setting `elem` unsupportedSettings ->
+    pure (":set " ++ setting ++ " isn't supported in the notebook\n")
+  _ -> withArguments str $ \wds -> do
+    let (plus, minus) = partitionEithers (map plusOption wds)
+    replies <- mapM (setOption True) plus
+    flagsReply <- if null minus then pure "" else newFlags minus
+    pure (concat replies ++ flagsReply)
+
+-- :unset, as GHCi's unsetOptions: -ffoo is undone by -fno-foo, and -XFoo
+-- by -XNoFoo.
+unsetCmd :: String -> Ghc String
+unsetCmd str = case unknown of
+  opt : _ -> pure ("unknown option: '" ++ opt ++ "'\n")
+  [] -> do
+    settingReplies <- forM settings' $ \case
+      "args" -> "" <$ modifyOptions (\o -> o { optArgs = Nothing })
+      "prog" -> "" <$ modifyOptions (\o -> o { optProg = Nothing })
+      setting -> pure (":unset " ++ setting ++ " isn't supported in the notebook\n")
+    optionReplies <- mapM (setOption False) plus
+    let replies = concat settingReplies ++ concat optionReplies
+    case mapM reverseFlag minus of
+      Left flag -> pure (replies ++ "don't know how to reverse " ++ flag ++ "\n")
+      Right [] -> pure replies
+      Right flags -> (replies ++) <$> newFlags flags
+  where
+    (minus, rest1) = partition ("-" `isPrefixOf`) (words str)
+    (plus, rest2) = partitionEithers (map plusOption rest1)
+    (settings', unknown) = partition (`elem` ("args" : "prog" : unsupportedSettings)) rest2
+    reverseFlag = \case
+      '-' : 'f' : flag -> Right ("-fno-" ++ flag)
+      '-' : 'X' : flag -> Right ("-XNo" ++ flag)
+      flag -> Left flag
+
+plusOption :: String -> Either String String
+plusOption = \case
+  '+' : opt -> Left opt
+  other -> Right other
+
+-- Turns +t or +s on or off. GHCi's other options aren't supported: +m
+-- (the notebook's cells take many lines anyway), +r and +c.
+setOption :: Bool -> String -> Ghc String
+setOption enable = \case
+  "t" -> "" <$ modifyOptions (\o -> o { optTypes = enable })
+  "s" -> "" <$ modifyOptions (\o -> o { optStats = enable })
+  opt
+    | opt `elem` ["m", "r", "c"] -> pure ("+" ++ opt ++ " isn't supported in the notebook\n")
+    | otherwise -> pure ("unknown option: '" ++ opt ++ "'\n")
+
+-- The words of :set's argument, as GHCi splits them: a word may be a
+-- Haskell string ("a b"), and the whole a list of them.
+withArguments :: String -> ([String] -> Ghc String) -> Ghc String
+withArguments str k = case toArgs (mkRealSrcLoc (mkFastString "<interactive>") 1 1) str of
+  Left err -> pure (err ++ "\n")
+  Right args -> k (map unLoc args)
+
+-- Adds flags to the interactive context's, as GHCi's newDynFlags does for
+-- :seti. Every package is exposed already, so package flags are refused
+-- rather than half applied.
+newFlags :: [String] -> Ghc String
+newFlags flags = handleSourceError (\e -> printException e >> pure "") $ do
+  logger <- getLogger
+  idflags0 <- getInteractiveDynFlags
+  (idflags1, leftovers, warns) <- parseDynamicFlags logger idflags0 (map noLoc flags)
+  liftIO $ printOrThrowDiagnostics logger (initPrintConfig idflags1) (initDiagOpts idflags1) (GhcDriverMessage <$> warns)
+  if packageFlagsChanged idflags1 idflags0
+    then pure "package flags can't be set in the notebook\n"
+    else do
+      setInteractiveDynFlags idflags1
+      -- As GHCi's installInteractivePrint.
+      forM_ (interactivePrint idflags1) $ \f -> do
+        found <- toList <$> parseName f
+        forM_ (listToMaybe found) $ \n ->
+          modifySession $ \env -> env { hsc_IC = setInteractivePrintName (hsc_IC env) n }
+      pure (concatMap (unrecognised . unLoc) leftovers)
+  where
+    unrecognised f =
+      "unrecognised flag: " ++ f ++ "\n"
+        ++ case nubOrd (flagSuggestions allNonDeprecatedFlags f) of
+          [] -> ""
+          suggestions -> "did you mean one of:\n" ++ unlines (map ("  " ++) suggestions)
+
+-- :set alone, as GHCi's showOptions: the options, and the flags that
+-- aren't as GHC has them by default (all of them, with -a).
+showOptions :: Bool -> Ghc String
+showOptions showAll = do
+  o <- liftIO (readIORef ghciOptions)
+  dflags <- getInteractiveDynFlags
+  let lang = fromMaybe defaultLanguage (language dflags)
+      defaults = defaultDynFlags (settings dflags)
+      showSetting :: String -> String -> DynFlags -> (flag -> DynFlags -> Bool) -> FlagSpec flag -> SDoc
+      showSetting onPrefix offPrefix base test spec
+        | not showAll && test (flagSpecFlag spec) base == isOn = empty
+        | isOn = text (onPrefix ++ flagSpecName spec)
+        | otherwise = text (offPrefix ++ flagSpecName spec)
+        where isOn = test (flagSpecFlag spec) dflags
+      ghciFlags =
+        [ Opt_PrintExplicitForalls, Opt_PrintExplicitKinds, Opt_PrintUnicodeSyntax, Opt_PrintBindResult
+        , Opt_BreakOnException, Opt_BreakOnError, Opt_PrintEvldWithShow ]
+      (ghciSpecs, otherSpecs) = partition ((`elem` ghciFlags) . flagSpecFlag) fFlags
+      section title specs = text title $$ nest 2 (vcat specs)
+  showForUser $ vcat
+    [ text ("options currently set: "
+        ++ case ["+t" | optTypes o] ++ ["+s" | optStats o] of
+          [] -> "none."
+          opts -> unwords opts)
+    , text "base language is:" <+> ppr lang
+    , section (if showAll then "all active language options:" else "with the following modifiers:")
+        (map (showSetting "-X" "-XNo" (defaults `lang_set` Just lang) xopt) xFlags)
+    , section "GHCi-specific dynamic flag settings:" (map (showSetting "-f" "-fno-" defaults gopt) ghciSpecs)
+    , section "other dynamic, non-language, flag settings:" (map (showSetting "-f" "-fno-" defaults gopt) otherSpecs)
+    , section "warning settings:" (map (showSetting "-W" "-Wno-" defaults wopt) wWarningFlags)
+    ]
+
+-- The flags that the notebook completes after :set and :unset, one per
+-- line: as GHCi's completeSetOptions, those that aren't deprecated. The
+-- same for every session, so the page asks once, and orders them.
+ghcFlags :: IO JSString
+ghcFlags = pure (toJSString (unlines allNonDeprecatedFlags))
 
 ----------------------------------------------------------------------
 -- interrupt
