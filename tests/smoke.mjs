@@ -9,6 +9,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 
 import { bootGhc, extractTarGz, mergeLayers, outputLimit } from "../playground/frontend/src/wasm/boot-core.mjs";
+import { suggest } from "../playground/frontend/src/lib/completion.ts";
 import { defaultFlags, dumpFlagGroups, otherFlags, suppressFlags } from "../playground/frontend/src/lib/ghc-flags.ts";
 
 const bundleDir = process.argv[2];
@@ -302,6 +303,47 @@ await test("a load has the notebook's completions", async () => {
   const bad = await ghc.load(main("main = putStrLn True\n"));
   assert.equal(bad.completions, null);
   assert.equal((await ghc.load(example)).ok, true);
+});
+
+await test("GHC gives the flags that :set completes", async () => {
+  const flags = await ghc.flags();
+  for (const flag of ["-XMagicHash", "-XNoMagicHash", "-fprint-explicit-foralls", "-Wall", "-ddump-ds"]) {
+    assert.ok(flags.includes(flag), flag);
+  }
+});
+
+await test("the notebook completes what GHC gives", async () => {
+  const r = await ghc.load(example);
+  assert.equal(r.ok, true, r.messages);
+  // As the page has them: the load's, and the flags from GHC's boot.
+  const completions = { ...r.completions, flags: await ghc.flags() };
+  const cases = [
+    ["are", "a"],
+    ["Prelude.ma", "p"],
+    ["import Data.Ma", "p"],
+    [":browse Data.Ma", "p"],
+    [":set -fprint-explicit-fora", "lls"],
+    [":se -XMagicH", "ash"],
+    [":set -Wall -ddump-d", "s"],
+    [":set +", "s"],
+    [":set ar", "gs"],
+    // What follows :set args is the program's.
+    [":set args -fprint-explicit-fora", null],
+    // :unset only what it can undo.
+    [":unset -XMagicH", "ash"],
+    [":unset -XNoMagicH", null],
+    [":unset -fno-print-explicit-fora", null],
+    [":uns pr", "og"],
+    // Not in a string.
+    ['putStrLn "ma', null],
+  ];
+  for (const [before, rest] of cases) assert.equal(suggest(before, completions), rest, before);
+  // A line's names, with the load's modules and flags.
+  const line = await ghc.ghci("let shouting = 1");
+  const after = { ...completions, names: line.names };
+  assert.equal(suggest("shou", after), "ting");
+  assert.equal(suggest(":set -XMagicH", after), "ash");
+  await ghc.reset();
 });
 
 await test("a type error has a span, a code and the parser's dump", async () => {
@@ -607,6 +649,72 @@ await test("reset forgets GHCi's bindings", async () => {
   await ghc.reset();
   assert.match(await ghci("y"), /Variable not in scope: y/);
   assert.equal(await ghci("area (Circle 0)"), "0.0\n");
+});
+
+await test(":set and :unset GHCi's options", async () => {
+  assert.equal((await ghc.load(example)).ok, true);
+  assert.match(await ghci(":set"), /^options currently set: none\.\nbase language is: /);
+  assert.equal(await ghci(":set +t"), "");
+  assert.equal(await ghci("1 + 1"), "2\nit :: Integer\n");
+  assert.equal(await ghci("let z = area (Circle 0)"), "z :: Double\n");
+  assert.match(await ghci(":se"), /^options currently set: \+t$/m);
+  assert.equal(await ghci(":uns +t"), "");
+  assert.equal(await ghci("1 + 1"), "2\n");
+  assert.equal(await ghci(":set +s"), "");
+  assert.match(await ghci("1 + 1"), /^2\n\(\d+\.\d\d secs, [\d,]+ bytes\)\n$/);
+  assert.equal(await ghci(":unset +s"), "");
+  assert.equal(await ghci(":set +x"), "unknown option: 'x'\n");
+  assert.equal(await ghci(":set +m"), "+m isn't supported in the notebook\n");
+  // :s is :script in GHCi.
+  assert.equal(await ghci(":s +t"), "unknown command: :s\n");
+});
+
+await test(":set and :unset the notebook's flags", async () => {
+  assert.equal(await ghci(":t id"), "id :: a -> a\n");
+  assert.equal(await ghci(":set -fprint-explicit-foralls"), "");
+  assert.equal(await ghci(":t id"), "id :: forall a. a -> a\n");
+  assert.match(await ghci(":set"), /^  -fprint-explicit-foralls$/m);
+  assert.equal(await ghci(":unset -fprint-explicit-foralls"), "");
+  assert.equal(await ghci(":t id"), "id :: a -> a\n");
+  // Lines are parsed with the extensions set.
+  assert.equal(await ghci(":set -XMagicHash"), "");
+  assert.equal(await ghci("let x# = 'a'"), "");
+  assert.equal(await ghci("x#"), "'a'\n");
+  assert.equal(await ghci(":unset -XMagicHash"), "");
+  assert.match(await ghci("let y# = 'b'"), /error/);
+  // A line's dumps are in its output, where GHC makes them: the renamer's
+  // before the type error.
+  assert.equal(await ghci(":set -ddump-rn-ast"), "");
+  assert.match(await ghci("True && 'x'"), /^\n*==================== Renamer ====================\n[^]*error: \[GHC-83865\]/);
+  await ghc.reset();
+  assert.equal(await ghci(":set -ddump-ds"), "");
+  assert.match(await ghci("1 + 1"), /^\n*==================== [^]*\n2\n$/);
+  assert.match(await ghci(":set -fno-such-flag"), /^unrecognised flag: -fno-such-flag$/m);
+  assert.equal(await ghci(":unset -Wall"), "don't know how to reverse -Wall\n");
+  assert.equal(await ghci(":set -package containers"), "package flags can't be set in the notebook\n");
+  // -ddump-ds can't be unset.
+  await ghc.reset();
+});
+
+await test(":set args and prog take the place of the inputs", async () => {
+  assert.equal(await ghci("import System.Environment"), "");
+  assert.equal(await ghci(':set args a "b c"'), "");
+  assert.equal((await ghc.ghci("getArgs", "", ["x"], [])).output, '["a","b c"]\n');
+  assert.equal(await ghci(":set prog demo"), "");
+  assert.equal(await ghci("getProgName"), '"demo"\n');
+  assert.equal(await ghci(":unset args"), "");
+  assert.equal((await ghc.ghci("getArgs", "", ["x"], [])).output, '["x"]\n');
+});
+
+await test("a load and a reset forget what :set set", async () => {
+  await ghci(":set +t -fprint-explicit-foralls");
+  await ghc.reset();
+  assert.equal(await ghci("1 + 1"), "2\n");
+  assert.equal(await ghci(":t id"), "id :: a -> a\n");
+  await ghci(":set +t -fprint-explicit-foralls");
+  assert.equal((await ghc.load(example)).ok, true);
+  assert.equal(await ghci("1 + 1"), "2\n");
+  assert.equal(await ghci(":t id"), "id :: a -> a\n");
 });
 
 if (failures > 0) {

@@ -66,6 +66,7 @@ type Ghc = {
   header(source: string): Promise<unknown>;
   highlight(source: string): Promise<unknown>;
   flagStates(offered: string[], selected: string[]): Promise<unknown>;
+  flags(): Promise<string[]>;
   interrupt(): Promise<void>;
 };
 
@@ -124,8 +125,7 @@ const calls: { [T in Exclude<Call, "boot">]: (g: Ghc, r: Calls[T]["args"]) => Pr
 async function handle(request: Request): Promise<unknown> {
   if (request.type === "boot") {
     ghc = boot(request.rootfsUrls, request.runtimeUrl, request.keep);
-    await ghc;
-    return null;
+    return { flags: await (await ghc).flags() };
   }
   if (!ghc) throw new Error("GHC hasn't been booted");
   const g = await ghc;

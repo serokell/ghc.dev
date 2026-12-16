@@ -305,6 +305,7 @@
             fileset = lib.fileset.unions [
               ./tests/smoke.mjs
               ./playground/frontend/src/wasm/boot-core.mjs
+              ./playground/frontend/src/lib/completion.ts
               ./playground/frontend/src/lib/ghc-flags.ts
             ];
           };

@@ -268,6 +268,8 @@ export async function bootGhc({ shim, dyld, rootfs, hsLibDir, onOutput, onProgra
     // offered flags the selected ones turn on or off, as GHC parses them.
     flagStates: async (offered, selected) =>
       JSON.parse(await driver.ghcFlagStates(offered.join("\n"), selected.join("\n"))),
+    // GHC's flags, for the notebook to complete after :set and :unset.
+    flags: async () => (await driver.ghcFlags()).split("\n").filter((f) => f !== ""),
     // Interrupts a run or a GHCi line in progress. Call it while one of
     // those is awaited: it doesn't wait its turn.
     interrupt: () => driver.ghcInterrupt(),

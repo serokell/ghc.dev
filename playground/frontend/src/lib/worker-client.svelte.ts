@@ -68,6 +68,8 @@ export class WorkerCompiler implements Compiler {
   private ready = false;
   private failure: string | null = null;
   private listed: Promise<void>;
+  // GHC's flags, from its boot, for the completions of each load.
+  private flags: string[] = [];
   // The last successful load, which a stopped load leaves GHC with again.
   private lastLoad: { modules: Module[]; flags: string[]; result: LoadResult } | null = null;
 
@@ -147,6 +149,7 @@ export class WorkerCompiler implements Compiler {
         keep: this.compilers.flatMap((b) => b.rootfs.map((l) => this.url(l.file))),
       });
       if (!booted.ok) throw new Error(booted.error);
+      if (this.worker === worker) this.flags = (booted.result as Calls["boot"]["result"]).flags;
       if (reload) {
         const loaded = await this.send({ type: "load", id: this.nextId++, ...reload });
         if (this.worker === worker && loaded.ok && (loaded.result as LoadOutput).ok) this.session++;
@@ -282,7 +285,9 @@ export class WorkerCompiler implements Compiler {
     }
     if (typeof answer === "string") return null;
     if (!answer.ok) return { ...failed(answer.error), modules, stopped: false, ms: answer.ms };
-    const result: LoadResult = { ...(answer.result as LoadOutput), modules, stopped: false, ms: answer.ms };
+    const output = answer.result as Calls["load"]["result"];
+    const completions = output.completions && { ...output.completions, flags: this.flags };
+    const result: LoadResult = { ...output, completions, modules, stopped: false, ms: answer.ms };
     if (result.ok) {
       this.lastLoad = { modules, flags, result };
       this.session++;
