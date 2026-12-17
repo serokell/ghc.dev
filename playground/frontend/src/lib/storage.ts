@@ -16,7 +16,11 @@ export interface Saved {
   compiler: string | null;
   // The flags that every load has: dumps, and what they suppress.
   flags: string[];
+  // Which panels are shown: both, or one of them.
+  layout: Layout;
 }
+
+export type Layout = "both" | "editor" | "output";
 
 export function load(): Partial<Saved> {
   try {
