@@ -76,14 +76,21 @@
 <svelte:window onclick={outside} onkeydown={keydown} />
 
 {#snippet label(c: CompilerInfo)}
-  <!-- Each part a label of its own, as the button sets them apart. -->
+  <!-- The full name, for the menu's entries; the button has a short one. -->
   <span class="button-label">GHC {c.release}</span>{#if c.indexState !== null}{" "}<span
       class="button-label with">+ packages</span>{/if}
 {/snippet}
 
 <span class="picker-wrap" bind:this={wrap}>
-  <button class="picker" aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
-    {@render label(current)}
+  <!-- Short: "+p" for "+ packages", which the menu spells out. -->
+  <button
+    class="picker"
+    aria-haspopup="menu"
+    aria-expanded={open}
+    title={current.indexState !== null ? `GHC ${current.release} + packages` : undefined}
+    onclick={toggle}
+  >
+    <span class="button-label">GHC {current.release}{#if current.indexState !== null}<span class="with">+p</span>{/if}</span>
     <svg class="caret" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
       <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
@@ -126,7 +133,7 @@
   .picker-wrap {
     position: relative;
   }
-  /* As the project menu's button. */
+  /* As the project's buttons (ProjectButtons). */
   .picker {
     height: 30px;
     padding: 0 12px;

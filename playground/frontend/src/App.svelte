@@ -14,7 +14,8 @@
   import Notebook from "./lib/Notebook.svelte";
   import InputsPanel from "./lib/InputsPanel.svelte";
   import CompilerPicker from "./lib/CompilerPicker.svelte";
-  import ProjectMenu from "./lib/ProjectMenu.svelte";
+  import ProjectButtons from "./lib/ProjectButtons.svelte";
+  import LayoutSwitch from "./lib/LayoutSwitch.svelte";
 
   interface Props {
     // The state from the link that opened the page, if any.
@@ -168,6 +169,10 @@ shapes = [Circle 1, Rect 2 3]
   // notebook, which doesn't exist until the modules first compile.
   let notebookCells = $state<string[]>(shared?.notebook ?? []);
   let vimMode = $state(saved.vim ?? false);
+  // Which panels are shown (LayoutSwitch).
+  let layout = $state<storage.Layout>(
+    saved.layout === "editor" || saved.layout === "output" ? saved.layout : "both",
+  );
   // The flags of every load (-ddump-*, -dsuppress-*): each dump is a tab of
   // the Dumps tab. The draft is what its Flags page shows, until applied.
   const savedFlags = normalizeFlags(shared?.flags ?? (Array.isArray(saved.flags) ? saved.flags : defaultFlags));
@@ -190,6 +195,7 @@ shapes = [Circle 1, Rect 2 3]
       vim: vimMode,
       compiler: compiler.current?.id ?? saved.compiler ?? null,
       flags: ghcFlags,
+      layout,
     });
   });
 
@@ -304,6 +310,11 @@ shapes = [Circle 1, Rect 2 3]
   let outputTab = $state<OutputTab>("run");
   const runner = new Runner(compiler, checker, () => inputs);
 
+  // The output's links to the editor (Main, Inputs) show it if it is hidden.
+  function showEditor() {
+    if (layout === "output") layout = "both";
+  }
+
   function run() {
     outputTab = "run";
     runner.run();
@@ -377,14 +388,14 @@ shapes = [Circle 1, Rect 2 3]
 <div class="app">
   <header>
     <span class="title">
-      <a class="home" href="/">The Glasgow Haskell Compiler</a>
+      <a class="home" href="/"><span class="full">The Glasgow Haskell Compiler</span><span class="short">GHC</span></a>
       <span class="subtitle">playground</span>
     </span>
-    <span class="spacer"></span>
     {#if shareNote}
       <span class="share-note" class:error={shareNoteError} role="status">{shareNote}</span>
     {/if}
-    <ProjectMenu ready={compiler.current !== null} {sizes} onlink={share} onsave={save} onload={load} />
+    <LayoutSwitch bind:layout />
+    <ProjectButtons ready={compiler.current !== null} {sizes} onlink={share} onsave={save} onload={load} />
     {#if compiler.current}
       <CompilerPicker
         compilers={compiler.compilers}
@@ -394,12 +405,12 @@ shapes = [Circle 1, Rect 2 3]
         onclear={() => compiler.clearDownloads()}
       />
     {/if}
-    <a class="source" href="https://github.com/serokell/ghc.dev" title="Source code">
-      <code><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943" /></svg>{commit}</code>
+    <a class="source" href="https://github.com/serokell/ghc.dev" title="Source code, at {commit}">
+      <code><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943" /></svg><span class="hash">{commit}</span></code>
     </a>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" data-layout={layout}>
     <EditorPanel
       {modules}
       {trash}
@@ -433,8 +444,8 @@ shapes = [Circle 1, Rect 2 3]
     <OutputPanel
       {result}
       runResult={runner.current}
-      onshowmain={mainShown || main === undefined ? null : () => ((editorView = "editor"), (activeId = main.id))}
-      onshowinputs={editorView === "inputs" ? null : () => (editorView = "inputs")}
+      onshowmain={mainShown || main === undefined ? null : () => ((editorView = "editor"), (activeId = main.id), showEditor())}
+      onshowinputs={editorView === "inputs" ? null : () => ((editorView = "inputs"), showEditor())}
       runOutput={runner.output}
       running={runner.running}
       waiting={runner.waiting}
@@ -481,19 +492,24 @@ shapes = [Circle 1, Rect 2 3]
     min-height: 56px;
     padding: 10px 16px;
     box-sizing: border-box;
+    /* One row, however narrow the window: what doesn't fit is cut off at
+       the right, rather than the header growing. Cut, not scrolled, so that
+       the compiler's menu can hang below it. */
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 10px 20px;
+    gap: 20px;
+    white-space: nowrap;
+    overflow-x: clip;
     /* The same as the header of the main page. */
     background-color: #2b2155;
     background-image: radial-gradient(55% 140% at 12% 0%, #4b2f8f, transparent),
       radial-gradient(50% 130% at 90% 100%, #1d3f72, transparent);
   }
-  /* The two parts of the title share a baseline, whatever their sizes. */
+  /* The two parts of the title share a baseline, whatever their sizes.
+     The title pushes the rest to the right. */
   .title {
+    margin-right: auto;
     display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
     column-gap: 14px;
   }
@@ -509,11 +525,14 @@ shapes = [Circle 1, Rect 2 3]
     text-transform: uppercase;
     color: var(--text-dim);
   }
-  .spacer {
-    flex-grow: 1;
+  header > :global(*) {
+    flex-shrink: 0;
+  }
+  .short {
+    display: none;
   }
   /* The commit the page is built from, linking to the source; a button as
-     the menus are (ProjectMenu, CompilerPicker). */
+     the others are (ProjectButtons, CompilerPicker). */
   .source {
     height: 30px;
     padding: 0 12px;
@@ -548,8 +567,13 @@ shapes = [Circle 1, Rect 2 3]
     fill: currentColor;
   }
   /* Neutral, like the rest of the header: a colour would clash with its
-     gradient. An error is set on a dark pill, where its red reads. */
+     gradient. An error is set on a dark pill, where its red reads. The one
+     part that gives way, its text wrapping, so that a long note doesn't
+     push the buttons out. */
   .share-note {
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
     font-size: 13px;
     color: var(--text-bright);
   }
@@ -559,6 +583,9 @@ shapes = [Circle 1, Rect 2 3]
     background: rgba(0, 0, 0, 0.35);
     color: var(--error);
   }
+  /* The panels side by side, whatever the width, or one of them on its
+     own. The other stays, hidden, so that it keeps its state (the editor's
+     undo, the notebook). */
   .workspace {
     flex: 1;
     min-height: 0;
@@ -568,22 +595,37 @@ shapes = [Circle 1, Rect 2 3]
     grid-template-rows: minmax(0, 1fr);
     gap: 12px;
   }
+  .workspace[data-layout="editor"],
+  .workspace[data-layout="output"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace[data-layout="editor"] > :global(.output-panel),
+  .workspace[data-layout="output"] > :global(.editor-panel) {
+    display: none;
+  }
 
-  /* On narrow screens the panels stack, and the page scrolls. */
-  @media (max-width: 900px) {
-    .app {
-      height: auto;
+  /* Where the full header would be cut off (with the widest compiler's
+     label, "GHC 10.0.1-alpha2+p"), the project's buttons (ProjectButtons)
+     and the source link are only icons; where it would be even so, the
+     title is "GHC". */
+  @media (max-width: 1050px) {
+    .hash {
+      display: none;
     }
-    .workspace {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
-      grid-auto-rows: auto;
+    .source {
+      padding: 0 10px;
     }
-    .workspace > :global(.editor-panel) {
-      height: 60vh;
+    .source svg {
+      margin-right: 0;
     }
-    .workspace > :global(.output-panel) {
-      height: 60vh;
+  }
+  @media (max-width: 830px) {
+    .full,
+    .subtitle {
+      display: none;
+    }
+    .short {
+      display: inline;
     }
   }
 </style>

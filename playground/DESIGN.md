@@ -15,24 +15,30 @@ second describes how it is built, and why.
 ### The page
 
 A header, and two panels side by side: the editor on the left, the output
-on the right.
+on the right. They stay side by side however narrow the window, and the
+page doesn't scroll. Either can be shown on its own instead, to have the
+width: see **Layout** below. A hidden panel keeps its state. The output's
+links to the editor (`main`, "inputs") show it if it is hidden.
 
 The header has:
 
-- **Project**, a menu:
+- **Layout**, three buttons, one per layout: the editor only, both panels,
+  the output only. Each icon is the page with the panels it shows filled.
+- **The project's buttons**, each saying on hover what it does:
   - **Link** copies a link to the project: the files, the Inputs tab, the
     notebook's cells, the compiler and the dump flags. Where the clipboard
     isn't allowed, the link goes in the address bar to copy from there.
-    The menu shows how long the link is.
-  - **Save** downloads the same state as a JSON snapshot, and shows its
-    size.
+    Its hover says how long the link is.
+  - **Save** downloads the same state as a JSON snapshot; its hover says
+    the snapshot's size.
   - **Load** opens a snapshot as if it were a link.
 
   Opening a link or a snapshot replaces the files; the ones it replaces go
   to the trash, so that opening a link never loses work. A link that
   can't be read, or that asks for a compiler that isn't on offer, opens the
-  page anyway and says so next to the menu.
-- **The compiler picker** ("GHC 9.14.1 + packages"): GHC 9.14, 9.12 and
+  page anyway and says so next to the buttons.
+- **The compiler picker** ("GHC 9.14.1+p", "+p" for "+ packages", which
+  the menu spells out): GHC 9.14, 9.12 and
   10.0 (an alpha, "GHC 10.0.1-alpha2"), each with or without a set of Hackage packages. Each entry shows its
   download size, and which are downloaded already. A compiler with
   packages shows what it adds to the one without ("+21 MB"), which it
@@ -48,7 +54,8 @@ The header has:
   for uncommitted changes), linking to the source on GitHub.
 
 The page remembers the files, the trash, the inputs, the notebook, the
-compiler and the flags between visits, in the browser's storage. Without
+compiler, the flags and the layout between visits, in the browser's
+storage. Without
 storage (a private window), it works the same, and forgets.
 
 ### The editor
