@@ -66,15 +66,18 @@ export const suppressFlags: readonly string[] = [
 export const otherFlags: readonly string[] = ["-dno-typeable-binds"];
 
 // What every load has until the visitor picks otherwise: the Core, without
-// what only makes it longer: the Typeable bindings that every type gets, the
-// uniques, the module prefixes and the IdInfo. The type applications and the coercions stay, as they are what
+// what only makes it longer: the uniques, the module prefixes and the
+// IdInfo. The type applications and the coercions stay, as they are what
 // shows polymorphism, dictionaries and casts at work.
+// The Typeable bindings that every type gets stay too: -dno-typeable-binds
+// doesn't only hide them, it doesn't make them, and then a program that
+// uses Typeable doesn't run. A flag that only hides them is proposed in
+// https://gitlab.haskell.org/ghc/ghc/-/issues/23403.
 export const defaultFlags: readonly string[] = [
   "-ddump-simpl",
   "-dsuppress-uniques",
   "-dsuppress-idinfo",
   "-dsuppress-module-prefixes",
-  "-dno-typeable-binds",
 ];
 
 const known = new Set([...dumpFlagGroups.flatMap((g) => g.flags), ...suppressFlags, ...otherFlags]);

@@ -397,8 +397,8 @@ await test("the page's default flags: Core for reading", async () => {
   const r = await ghc.load(example, defaultFlags);
   assert.equal(r.ok, true, r.messages);
   assert.deepEqual(Object.keys(r.dumps["Main.hs"]), ["-ddump-simpl"]);
-  // No Typeable bindings, no uniques.
-  assert.doesNotMatch(r.dumps["Main.hs"]["-ddump-simpl"], /\$tc[A-Z]|\$trModule/);
+  // No uniques. The Typeable bindings stay, as programs need them.
+  assert.match(r.dumps["Main.hs"]["-ddump-simpl"], /\$trModule/);
   assert.doesNotMatch(r.dumps["Main.hs"]["-ddump-simpl"], /_[a-z][A-Za-z0-9]{2,}\b/);
 });
 

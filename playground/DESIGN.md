@@ -198,7 +198,10 @@ flag, named as `-ddump-to-file` would name the file
 
 - The **Flags** page picks which `-ddump-*` flags every load has (by
   default only `-ddump-simpl`), with which `-dsuppress-*` flags, and
-  `-dno-typeable-binds`. Only the dumps of stages the playground's GHC goes
+  `-dno-typeable-binds`, which is off by default: it doesn't only hide the
+  Typeable bindings, it doesn't generate them, so a program that uses
+  Typeable doesn't run (a flag that only hides them is proposed in
+  [#23403](https://gitlab.haskell.org/ghc/ghc/-/issues/23403)). Only the dumps of stages the playground's GHC goes
   through are offered: it compiles to bytecode without `-O`, so there's no
   Cmm or assembly. A flag that turns others on or off (`-dsuppress-all`)
   shows them locked, as GHC parses them. **Generate** applies the flags.
