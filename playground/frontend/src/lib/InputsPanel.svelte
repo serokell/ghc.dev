@@ -3,7 +3,7 @@
   // the arguments and the environment, on one page. The arguments and the
   // environment are as tall as their lines, up to a third of the page each;
   // stdin takes the rest.
-  import { leftOutOfEnv, parseEnv } from "./inputs";
+  import { parseEnv } from "./inputs";
   import TextField from "./TextField.svelte";
 
   interface Props {
@@ -38,7 +38,7 @@
     describedBy="env-left-out"
     placeholder="NAME=value"
     maxHeight={cap}
-    wrong={leftOutOfEnv}
+    wrong={(text) => parseEnv(text).leftOut}
   />
   <!-- What the red says, for screen readers. -->
   <p id="env-left-out" class="hidden">

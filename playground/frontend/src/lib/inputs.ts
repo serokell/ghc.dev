@@ -30,6 +30,6 @@ export function parseEnv(text: string): { env: [string, string][]; leftOut: numb
 
 // Whether a line of the environment is left out: it isn't empty, and has
 // no `=` or no name before it.
-export function leftOutOfEnv(line: string): boolean {
+function leftOutOfEnv(line: string): boolean {
   return line !== "" && line.indexOf("=") <= 0;
 }

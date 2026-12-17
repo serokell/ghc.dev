@@ -428,6 +428,9 @@
     font-size: 16px;
   }
   /* Trash, Inputs and Info sit at the right end. */
+  .trashed .spacer {
+    flex-grow: 1;
+  }
   .tabs-spacer {
     flex-grow: 1;
   }
@@ -552,22 +555,6 @@
     outline: none;
   }
 
-  .status-bar {
-    height: 28px;
-    flex-shrink: 0;
-    padding: 0 6px 0 14px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    border-top: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--text-dim);
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  .spacer {
-    flex-grow: 1;
-  }
   .status {
     display: flex;
     align-items: center;
@@ -629,22 +616,5 @@
   .stop:hover {
     color: var(--error);
     border-color: rgba(242, 139, 130, 0.4);
-  }
-  .vim-toggle {
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-dim);
-    font-size: 12px;
-    padding: 2px 8px;
-    border-radius: 4px;
-    cursor: pointer;
-  }
-  .vim-toggle:hover {
-    color: var(--text-bright);
-  }
-  .vim-toggle[aria-pressed="true"] {
-    color: var(--text-bright);
-    border-color: var(--accent-dim);
-    background: rgba(171, 163, 207, 0.12);
   }
 </style>

@@ -5,10 +5,11 @@
   // `maxHeight`.
 
   import { onMount, untrack } from "svelte";
-  import { Compartment, EditorState, RangeSetBuilder } from "@codemirror/state";
+  import { Compartment, EditorState, RangeSetBuilder, type Extension } from "@codemirror/state";
   import { Decoration, EditorView, ViewPlugin, drawSelection, keymap, placeholder as placeholderText, type DecorationSet, type ViewUpdate } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
   import { loadVim, vimExtension } from "./vim";
+  import { editorSetup } from "./editor-setup";
 
   interface Props {
     value: string;
@@ -23,17 +24,30 @@
     fill?: boolean;
     // In pixels, with the border; none if left out.
     maxHeight?: number;
-    // Lines tinted red, as wrong.
-    wrong?: (line: string) => boolean;
+    // Lines tinted red, as wrong: their numbers, from 1, in the text.
+    wrong?: (text: string) => number[];
+    // More of CodeMirror's, as gutters.
+    extensions?: Extension;
+    // Set up as the modules' editor (editor-setup.ts), with Vim's mode line,
+    // and without a frame of its own: a field that fills its parent, as
+    // `fill`, as a module fills the editor's panel.
+    editor?: boolean;
+    // The caret's line and column, from 1, whenever it moves.
+    oncursor?: (line: number, col: number) => void;
   }
 
   let {
     value = $bindable(), vimMode, labelledBy, describedBy, placeholder = "", wrap = false, fill = false, maxHeight, wrong,
+    extensions = [], editor = false, oncursor,
   }: Props = $props();
 
   let container: HTMLDivElement;
   let view: EditorView | undefined;
   const vimCompartment = new Compartment();
+
+  export function focus() {
+    view?.focus();
+  }
 
   const theme = EditorView.theme(
     {
@@ -42,7 +56,6 @@
         scrollbarWidth: "thin" },
       ".cm-content": { padding: "8px 0", caretColor: "var(--accent)" },
       ".cm-line": { padding: "0 12px" },
-      ".cm-placeholder": { color: "var(--text-faint)" },
       "&.cm-focused": { outline: "none" },
       "&.cm-focused .cm-cursor": { borderLeftColor: "var(--accent)" },
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
@@ -53,10 +66,14 @@
       ".cm-panels": { backgroundColor: "var(--panel-bar)", color: "var(--text)", borderTop: "1px solid var(--border)" },
       ".cm-vim-panel": { fontFamily: "var(--font-mono)", fontSize: "12px", padding: "2px 12px" },
       ".cm-vim-panel input": { color: "var(--text-bright)" },
-      ".cm-wrong": { backgroundColor: "color-mix(in srgb, var(--error) 22%, transparent)" },
     },
     { dark: true },
   );
+  // In either look, the field's or the modules' editor's.
+  const marks = EditorView.theme({
+    ".cm-placeholder": { color: "var(--text-faint)" },
+    ".cm-wrong": { backgroundColor: "color-mix(in srgb, var(--error) 22%, transparent)" },
+  });
 
   // The wrong lines, as line decorations.
   const wrongLine = Decoration.line({ class: "cm-wrong" });
@@ -64,9 +81,9 @@
     const builder = new RangeSetBuilder<Decoration>();
     if (wrong) {
       const doc = view.state.doc;
-      for (let n = 1; n <= doc.lines; n++) {
-        const line = doc.line(n);
-        if (wrong(line.text)) builder.add(line.from, line.from, wrongLine);
+      // In order, as the builder takes them.
+      for (const n of [...new Set(wrong(doc.toString()))].sort((a, b) => a - b)) {
+        if (n >= 1 && n <= doc.lines) builder.add(doc.line(n).from, doc.line(n).from, wrongLine);
       }
     }
     return builder.finish();
@@ -91,26 +108,33 @@
         doc: value,
         extensions: [
           // Vim goes before the other keymaps, so that it sees keys first.
-          vimCompartment.of(vimExtension(vimMode, false)),
-          history(),
-          drawSelection(),
-          keymap.of([...defaultKeymap, ...historyKeymap]),
+          vimCompartment.of(vimExtension(vimMode, editor)),
+          editor ? editorSetup : [history(), drawSelection(), keymap.of([...defaultKeymap, ...historyKeymap]), theme],
           placeholderText(placeholder),
           wrap ? EditorView.lineWrapping : [],
           wrongPlugin,
-          theme,
+          marks,
+          untrack(() => extensions),
           EditorView.contentAttributes.of({
             "aria-labelledby": labelledBy,
             ...(describedBy ? { "aria-describedby": describedBy } : {}),
           }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) value = update.state.doc.toString();
+            if (update.docChanged || update.selectionSet) reportCursor(update.state);
           }),
         ],
       }),
     });
+    reportCursor(view.state);
     return () => view?.destroy();
   });
+
+  function reportCursor(state: EditorState) {
+    const head = state.selection.main.head;
+    const line = state.doc.lineAt(head);
+    oncursor?.(line.number, head - line.from + 1);
+  }
 
   // A value set from outside, as by a link.
   $effect(() => {
@@ -128,7 +152,7 @@
       if (enabled) await loadVim();
       // It may have been turned off again while loading.
       if (enabled !== vimMode) return;
-      view?.dispatch({ effects: vimCompartment.reconfigure(vimExtension(enabled, false)) });
+      view?.dispatch({ effects: vimCompartment.reconfigure(vimExtension(enabled, editor)) });
     });
   });
 </script>
@@ -136,7 +160,8 @@
 <!-- The editor's own height leaves out the border. -->
 <div
   class="field"
-  class:fill
+  class:fill={fill || editor}
+  class:editor
   style:--max-height={maxHeight === undefined ? null : `${maxHeight - 2}px`}
   bind:this={container}
 ></div>
@@ -157,6 +182,11 @@
   }
   .field:focus-within {
     border-color: var(--accent-dim);
+  }
+  .editor {
+    background: none;
+    border: none;
+    border-radius: 0;
   }
   .field :global(.cm-editor) {
     flex: 1;

@@ -9,7 +9,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 
 import { bootGhc, extractTarGz, mergeLayers, outputLimit } from "../playground/frontend/src/wasm/boot-core.mjs";
-import { suggest } from "../playground/frontend/src/lib/completion.ts";
+import { suggest, unknownCommand } from "../playground/frontend/src/lib/completion.ts";
+import { fromText, readText, toText } from "../playground/frontend/src/lib/notebook-text.ts";
 import { defaultFlags, dumpFlagGroups, otherFlags, suppressFlags } from "../playground/frontend/src/lib/ghc-flags.ts";
 
 const bundleDir = process.argv[2];
@@ -370,6 +371,38 @@ await test("the notebook completes what GHC gives", async () => {
   assert.equal(suggest("shou", after), "ting");
   assert.equal(suggest(":set -XMagicH", after), "ash");
   await ghc.reset();
+});
+
+await test("the notebook's cells as text read back as they were", async () => {
+  const cells = ["1 + 1", "let f 0 = 1\n    f n = n * f (n - 1)", "data R = R {\n  x :: Int\n}", ":{", "", " x", "y\n"];
+  const text = toText(cells);
+  assert.equal(text, [
+    "1 + 1", "let f 0 = 1", "    f n = n * f (n - 1)", ":{", "data R = R {", "  x :: Int", "}", ":}",
+    ":{", ":{", ":}", ":{", "", ":}", ":{", " x", ":}", ":{", "y", "", ":}",
+  ].join("\n"));
+  assert.deepEqual(fromText(text), cells);
+  // Any cells (without a line :}), made of awkward lines.
+  const lines = [":{", "{", "}", "", " ", "x", "  y", " :}"];
+  let seed = 1;
+  const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let k = 0; k < 20000; k++) {
+    const some = Array.from({ length: pick(5) }, () => Array.from({ length: 1 + pick(3) }, () => lines[pick(lines.length)]).join("\n"));
+    assert.deepEqual(fromText(toText(some)), some, JSON.stringify(some));
+  }
+  // Text as one might type it: blank lines at the ends of cells go, as do
+  // :{ and :} that aren't needed, and a :{ without its :} runs to the end.
+  assert.deepEqual(fromText("a\n\n  b\n\nc\n"), ["a\n\n  b", "c"]);
+  assert.deepEqual(fromText(":{\nx\n:}\n:{\ny\nz"), ["x", "y\nz"]);
+  // The lines each is written on, for its number in the gutter and for
+  // tinting an unknown command.
+  assert.deepEqual(readText("a\n  b\n\n:{\nc\n:}\nd\n:{\ne").map((c) => [c.line, c.end]), [[0, 2], [3, 6], [6, 7], [7, 9]]);
+  // Commands as the driver takes them, abbreviated as GHCi's.
+  for (const known of [":t x", ":type x", ":k Maybe", ":i Int", ":bro Data.List", ":se -XMagicHash", ":uns +t", "1 + 1", " :t x"]) {
+    assert.equal(unknownCommand(known), false, known);
+  }
+  for (const unknown of [":", ":b Data.List", ":s +t", ":un +t", ":q", ":reload", ":e", ":type2 x", ":tx\n  y"]) {
+    assert.equal(unknownCommand(unknown), true, unknown);
+  }
 });
 
 await test("a type error has a span, a code and the parser's dump", async () => {

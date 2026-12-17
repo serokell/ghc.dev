@@ -3,7 +3,12 @@
   import type { Evaluation, GhciOutput, GhciResult } from "./compiler";
   import OutputView from "./OutputView.svelte";
   import CellInput from "./CellInput.svelte";
-  import type { Completions } from "./completion";
+  import TextField from "./TextField.svelte";
+  import { fromText, readText, toText } from "./notebook-text";
+  import { Prec, StateField } from "@codemirror/state";
+  import { vimQuit } from "./vim";
+  import { EditorView, GutterMarker, gutter } from "@codemirror/view";
+  import { unknownCommand, type Completions } from "./completion";
 
   interface Props {
     // While some module doesn't compile, the notebook is grayed out and
@@ -25,6 +30,10 @@
     initial: string[];
     // What the last successful load had in scope, for completion.
     completions: Completions | null;
+    // Vim mode, for the text, and turning it on or off, as in the editor's
+    // status bar.
+    vimMode: boolean;
+    ontogglevim: () => void;
     // The cells' inputs, whenever they change.
     onchange: (inputs: string[]) => void;
     // Evaluates a line, as Compiler.ghci.
@@ -32,7 +41,7 @@
     onreset: () => Promise<void>;
   }
 
-  let { paused, active, session, edits, initial, completions, onchange, onevaluate, onreset }: Props = $props();
+  let { paused, active, session, edits, initial, completions, vimMode, ontogglevim, onchange, onevaluate, onreset }: Props = $props();
 
   interface Cell {
     input: string;
@@ -151,6 +160,8 @@
 
   // `:reload`, or a prefix of it from `:r`, as in GHCi.
   const isReload = (text: string) => text.length >= 2 && ":reload".startsWith(text);
+  // `:edit`, from `:e`: the cells as one text, as the pencil shows them.
+  const isEdit = (text: string) => text.length >= 2 && ":edit".startsWith(text);
 
   async function submit() {
     // A trailing newline would end up in GHC's output (as in :type's).
@@ -210,13 +221,105 @@
     return ++replayToken;
   }
 
+  // The cells as one text (notebook-text.ts), to edit them all at once.
+  // Going back to the cells takes the text's: if they differ, the notebook
+  // runs again from fresh bindings, as after editing a cell.
+  let textMode = $state(false);
+  let text = $state("");
+  let textField = $state<TextField>();
+  let cursor = $state({ line: 1, col: 1 });
+
+  // The text's gutters: each cell's number, as its prompt shows it, on the
+  // line it starts on, left of the lines' numbers.
+  class CellNumber extends GutterMarker {
+    readonly n: number;
+    constructor(n: number) {
+      super();
+      this.n = n;
+    }
+    eq(other: CellNumber) {
+      return other.n === this.n;
+    }
+    toDOM() {
+      return document.createTextNode(`[${this.n}]`);
+    }
+  }
+  // The cell that starts on each line (from 1), and how many there are.
+  const cellStarts = StateField.define<{ starts: Map<number, number>; count: number }>({
+    create: (state) => starts(state.doc.toString()),
+    update: (value, tr) => (tr.docChanged ? starts(tr.state.doc.toString()) : value),
+  });
+  function starts(text: string) {
+    const cells = readText(text);
+    return { starts: new Map(cells.map((c, i) => [c.line + 1, i])), count: cells.length };
+  }
+  const textGutters = [
+    cellStarts,
+    Prec.high(gutter({
+      class: "cm-cellNumbers",
+      lineMarker(view, line) {
+        const n = view.state.field(cellStarts).starts.get(view.state.doc.lineAt(line.from).number);
+        return n === undefined ? null : new CellNumber(n);
+      },
+      lineMarkerChange: (update) => update.docChanged,
+      // As wide as the last cell's number.
+      initialSpacer: (view) => new CellNumber(Math.max(0, view.state.field(cellStarts).count - 1)),
+      updateSpacer: (spacer, update) => new CellNumber(Math.max(0, update.state.field(cellStarts).count - 1)),
+    })),
+    // Once Vim is done with the command: the editor goes away.
+    vimQuit.of((discard) => setTimeout(discard ? discardText : showCells)),
+    EditorView.theme({
+      ".cm-cellNumbers .cm-gutterElement": { padding: "0 0 0 16px", color: "var(--text-prompt)" },
+    }),
+  ];
+
+  // The lines (from 1) of the cells that are commands the driver doesn't
+  // know, which are tinted red.
+  const unknownCommands = (text: string) =>
+    readText(text)
+      .filter((c) => unknownCommand(c.cell))
+      .flatMap((c) => Array.from({ length: c.end - c.line }, (_, k) => c.line + k + 1));
+
+  async function showText() {
+    editing = null;
+    text = toText(cells.map((c) => c.input));
+    textMode = true;
+    await tick();
+    textField?.focus();
+  }
+
+  // Back to the cells as they were.
+  function discardText() {
+    textMode = false;
+  }
+
+  function showCells() {
+    const inputs = fromText(text);
+    textMode = false;
+    if (inputs.length === cells.length && inputs.every((input, i) => input === cells[i].input)) return;
+    // A cell that is as it was keeps its output, dimmed until replaced.
+    cells = inputs.map((input, i) =>
+      cells[i]?.input === input ? cells[i] : { input, output: null, omitted: 0, stale: false, stopped: false, slow: false },
+    );
+    if (!paused) {
+      replay(true);
+    } else {
+      // They run with the next session, once every module compiles.
+      abandon();
+      busy = false;
+      for (const c of cells) c.stale = !c.stopped;
+    }
+  }
+
   $effect(() => {
-    const inputs = cells.map((c) => c.input);
+    const inputs = textMode ? fromText(text) : cells.map((c) => c.input);
     untrack(() => onchange(inputs));
   });
 
   $effect(() => {
-    if (active) untrack(() => !paused && field.focus());
+    // Also when the text is left, for the new cell.
+    const text = textMode;
+    if (active) untrack(() => (text ? textField?.focus() : !paused && field.focus()));
   });
 
   $effect(() => {
@@ -227,6 +330,15 @@
   // Enter runs the cell, Shift+Enter starts a new line in it. The arrows,
   // on its first or last line, browse the history.
   function enter() {
+    // Not a cell either; it can be typed while a cell runs, as the pencil
+    // can be pressed.
+    if (isEdit(input.trim())) {
+      history.push(input.trim());
+      historyIndex = history.length;
+      input = "";
+      showText();
+      return;
+    }
     if (!busy && !paused) submit();
   }
   function browse(direction: -1 | 1): boolean {
@@ -289,9 +401,44 @@
 </script>
 
 <section class="notebook" class:paused aria-label="Notebook">
+  {#if textMode}
+    <div class="text">
+      <span class="label" id="notebook-text-label">The cells as text</span>
+      <TextField
+        bind:this={textField}
+        bind:value={text}
+        {vimMode}
+        extensions={textGutters}
+        wrong={unknownCommands}
+        labelledBy="notebook-text-label"
+        editor
+        oncursor={(line, col) => (cursor = { line, col })}
+      />
+      <!-- As the editor's. -->
+      <div class="status-bar">
+        <!-- Vim's ways to do the same, while it is on. -->
+        <span class="leave-buttons">
+          <button class="leave apply" onclick={showCells} aria-label="Apply" title="Apply: back to the cells, with this text">
+            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+            {#if vimMode}<span class="mono key">:x</span>{/if}
+          </button>
+          <button class="leave discard" onclick={discardText} aria-label="Discard" title="Discard: back to the cells as they were">
+            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            {#if vimMode}<span class="mono key">:q!</span>{/if}
+          </button>
+        </span>
+        <span class="spacer"></span>
+        <span>Ln {cursor.line}, Col {cursor.col}</span>
+        <button class="vim-toggle" aria-pressed={vimMode} onclick={() => (ontogglevim(), textField?.focus())}>Vim</button>
+      </div>
+    </div>
+  {/if}
+  <!-- Hidden, not gone, while the text is shown: it keeps its scroll
+       position. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
     class="screen"
+    class:hidden={textMode}
     style:--prompt-chars={String(cells.length).length + 2}
     bind:this={screen}
     bind:clientHeight={screenHeight}
@@ -362,7 +509,7 @@
         </div>
       </div>
       <button
-        class="button reload"
+        class="button icon"
         onclick={() => replay(true)}
         disabled={busy || paused}
         aria-label="Reload"
@@ -370,7 +517,12 @@
       >
         <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6" /><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" /></svg>
       </button>
-      <button class="button reset" onclick={reset} disabled={busy}>Reset</button>
+      <button class="button icon" onclick={reset} disabled={busy} aria-label="Reset" title="Clear the cells and start afresh">
+        <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H8.5l-5-5a2 2 0 0 1 0-2.8l9.8-9.8a2 2 0 0 1 2.8 0l4.4 4.4a2 2 0 0 1 0 2.8L11.5 20" /><path d="M7.5 9.5l7 7" /></svg>
+      </button>
+      <button class="button icon" onclick={showText} aria-label="Edit as text" title="Edit the cells as one text">
+        <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l3.5 3.5L8 19.5l-4.5 1 1-4.5z" /><path d="M14.5 6l3.5 3.5" /></svg>
+      </button>
     </div>
   </div>
 </section>
@@ -400,7 +552,7 @@
     color: var(--text-faint);
     cursor: default;
   }
-  /* The new cell, and Reload and Reset on its right. */
+  /* The new cell, and Reload, Reset and the pencil on its right. */
   .last {
     flex-shrink: 0;
     display: flex;
@@ -415,10 +567,60 @@
   .last .button {
     height: calc(13px * 1.65 + 12px);
   }
-  .reload {
+  /* The text fills the notebook, as a module fills the editor, with a
+     status bar under it as the editor's. */
+  .text {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* As the editor's Stop GHC, as tall, with an icon, and Vim's command
+     for it while Vim is on. */
+  .leave {
+    height: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    color: var(--text);
+    padding: 0 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  /* Closer than the status bar's parts: the two go together. */
+  .leave-buttons {
+    display: flex;
+    gap: 6px;
+  }
+  .leave:hover {
+    background: var(--tab-hover);
+  }
+  .apply:hover {
+    color: var(--success);
+  }
+  .discard:hover {
+    color: var(--error);
+  }
+  .key {
+    font-size: 11px;
+    line-height: 1;
+    color: var(--text-dim);
+  }
+  /* For screen readers only. */
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* Reload, Reset and the pencil: square, with an icon only. */
+  .icon {
     padding: 0 8px;
   }
-  .reload svg {
+  .icon svg {
     display: block;
   }
   .footer {
@@ -515,6 +717,9 @@
   }
   .busy {
     opacity: 0.5;
+  }
+  .screen.hidden {
+    display: none;
   }
   .paused .screen {
     opacity: 0.45;

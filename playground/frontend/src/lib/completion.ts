@@ -14,13 +14,23 @@ export interface Completions {
   flags: string[];
 }
 
-// The notebook's commands (ghci in driver/Playground.hs), and :reload,
-// which the notebook handles itself.
-const commands = [":type", ":kind", ":info", ":browse", ":set", ":unset", ":reload"];
+// The notebook's commands (ghci in driver/Playground.hs), and :reload and
+// :edit, which the notebook handles itself.
+const commands = [":type", ":kind", ":info", ":browse", ":set", ":unset", ":reload", ":edit"];
 
 // As GHCi's commands take a prefix of their name: :t, :i, :bro (not :b).
 const command = (word: string, name: string, shortest: number) =>
   word.length - 1 >= shortest && name.startsWith(word.slice(1));
+
+// Whether a cell is a command that the driver doesn't know, and answers
+// with "unknown command": as it reads one, by its first word. :reload and
+// :edit are too, as cells: the notebook takes them only as they are typed.
+export function unknownCommand(cell: string): boolean {
+  if (!cell.startsWith(":")) return false;
+  const [word] = cell.split(/\s/, 1);
+  return !driverCommands.some(([name, shortest]) => command(word, name, shortest));
+}
+const driverCommands: [string, number][] = [["type", 1], ["kind", 1], ["info", 1], ["browse", 3], ["set", 2], ["unset", 3]];
 
 const symbol = "[!#$%&*+./<=>?@\\\\^|~:-]";
 // A word that is qualified, or will be (Map.); a name that is (Map.insert,
