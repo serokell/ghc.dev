@@ -14,6 +14,7 @@ export async function loadVim(): Promise<void> {
   withStatus = vim.vim({ status: true });
   withoutStatus = vim.vim({ status: false });
   defineTabCommands(vim.Vim);
+  defineQuitCommands(vim.Vim);
 }
 
 // Nothing until loaded. `status` shows the mode in a line under the editor,
@@ -45,11 +46,19 @@ export function moveTab(move: TabMove): boolean {
   return tabHandler?.(move) ?? false;
 }
 
+// Leaving an editor that can be left, as Vim leaves a file: :q[uit], :wq,
+// :x[it] and ZZ keep the changes (the notebook's text goes back to the
+// cells), :q! and ZQ drop them. Elsewhere they do nothing.
+export const vimQuit = Facet.define<(discard: boolean) => void, ((discard: boolean) => void) | null>({
+  combine: (values) => values.at(-1) ?? null,
+});
+
 type VimApi = typeof import("@replit/codemirror-vim").Vim;
 type VimEditor = Parameters<Parameters<VimApi["defineEx"]>[2]>[0];
+const viewOf = (cm: VimEditor) => (cm as unknown as { cm6: EditorView }).cm6;
 
 function defineTabCommands(Vim: VimApi) {
-  const hasTabs = (cm: VimEditor) => (cm as unknown as { cm6: EditorView }).cm6.state.facet(vimTabs);
+  const hasTabs = (cm: VimEditor) => viewOf(cm).state.facet(vimTabs);
   // An editor without tabs is its only tab: there is nowhere to go, but
   // it is tab 1.
   const move = (cm: VimEditor, m: TabMove) => (hasTabs(cm) ? moveTab(m) : !("to" in m) || m.to === 1);
@@ -84,4 +93,16 @@ function defineTabCommands(Vim: VimApi) {
   };
   Vim.defineEx("tabnext", "tabn", (cm, params) => ex(cm, count(params.argString), (n) => (n === null ? { by: 1 } : { to: n })));
   Vim.defineEx("tabprevious", "tabp", (cm, params) => ex(cm, count(params.argString), (n) => ({ by: -(n ?? 1) })));
+}
+
+function defineQuitCommands(Vim: VimApi) {
+  const quit = (cm: VimEditor, discard: boolean) => viewOf(cm).state.facet(vimQuit)?.(discard);
+  // The library reads :q! as :q with the argument "!".
+  Vim.defineEx("quit", "q", (cm, params) => quit(cm, (params.argString ?? "").trim() === "!"));
+  Vim.defineEx("wq", "wq", (cm) => quit(cm, false));
+  Vim.defineEx("xit", "x", (cm) => quit(cm, false));
+  Vim.defineAction("quit", (cm) => quit(cm, false));
+  Vim.defineAction("quitDiscarding", (cm) => quit(cm, true));
+  Vim.mapCommand("ZZ", "action", "quit", {}, { context: "normal" });
+  Vim.mapCommand("ZQ", "action", "quitDiscarding", {}, { context: "normal" });
 }

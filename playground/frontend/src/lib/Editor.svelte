@@ -5,13 +5,12 @@
 
   import { onMount, untrack } from "svelte";
   import { Compartment, EditorState, StateEffect, StateField, Text, type Range } from "@codemirror/state";
-  import { Decoration, EditorView, drawSelection, highlightActiveLine, hoverTooltip, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
-  import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-  import { bracketMatching, indentUnit } from "@codemirror/language";
+  import { Decoration, EditorView, hoverTooltip, type DecorationSet } from "@codemirror/view";
   import { setDiagnostics, type Diagnostic as EditorDiagnostic } from "@codemirror/lint";
   import { isHaskellFile, type Diagnostic, type HighlightSpan, type Highlights, type Ident } from "./compiler";
   import { codeName, codeUrl } from "./error-codes";
   import { loadVim, vimExtension, vimTabs } from "./vim";
+  import { editorSetup } from "./editor-setup";
 
   interface Props {
     // Which module is shown; `doc` is its text the first time it is shown.
@@ -226,30 +225,12 @@
 
   const theme = EditorView.theme(
     {
-      "&": { height: "100%", backgroundColor: "var(--panel)", color: "var(--text-bright)" },
-      ".cm-scroller": { fontFamily: "var(--font-mono)", fontSize: "13px", lineHeight: "1.65" },
-      ".cm-content": { padding: "12px 0", caretColor: "var(--accent)" },
-      ".cm-gutters": { backgroundColor: "var(--panel)", color: "var(--text-faint)", border: "none" },
-      ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 16px" },
-      ".cm-activeLine": { backgroundColor: "rgba(255, 255, 255, 0.025)" },
-      ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--text-dim)" },
       // GHC's reading of the module (highlightDecorations).
       ".cm-hl-keyword": { color: "var(--code-keyword)" },
       ".cm-hl-type, .cm-hl-constructor": { color: "var(--code-type)" },
       ".cm-hl-literal": { color: "var(--code-literal)" },
       ".cm-hl-comment, .cm-hl-pragma": { color: "var(--code-comment)" },
       ".cm-hl-reserved, .cm-hl-qualifier": { color: "var(--text-dim)" },
-      "&.cm-focused .cm-cursor": { borderLeftColor: "var(--accent)" },
-      "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
-        { backgroundColor: "rgba(171, 163, 207, 0.25)" },
-      ".cm-matchingBracket": { backgroundColor: "rgba(171, 163, 207, 0.2)", outline: "none" },
-      "&.cm-focused": { outline: "none" },
-      // Vim's block cursor and its status line.
-      ".cm-fat-cursor": { background: "var(--accent) !important", color: "var(--accent-ink) !important" },
-      "&:not(.cm-focused) .cm-fat-cursor": { background: "none !important", outline: "1px solid var(--accent)" },
-      ".cm-panels": { backgroundColor: "var(--panel-bar)", color: "var(--text)", borderTop: "1px solid var(--border)" },
-      ".cm-vim-panel": { fontFamily: "var(--font-mono)", fontSize: "12px", padding: "2px 14px" },
-      ".cm-vim-panel input": { color: "var(--text-bright)" },
       // GHC's errors and warnings: an underline, and the message on hover.
       ".cm-lintRange": { backgroundImage: "none", textDecorationLine: "underline", textDecorationStyle: "wavy",
         textUnderlineOffset: "3px", textDecorationSkipInk: "none" },
@@ -313,14 +294,7 @@
         vimCompartment.of(vimExtension(vimMode, true)),
         // Vim's gt and gT go through the modules' tabs.
         vimTabs.of(true),
-        lineNumbers(),
-        history(),
-        drawSelection(),
-        highlightActiveLine(),
-        bracketMatching(),
-        indentUnit.of("  "),
-        EditorState.tabSize.of(2),
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        editorSetup,
         highlights,
         identRanges,
         identTooltip,

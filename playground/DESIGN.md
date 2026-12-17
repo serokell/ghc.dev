@@ -177,6 +177,28 @@ if there is one, else every module, plus the Prelude.
   cell can be edited in place: Enter runs the notebook again with the
   change, Escape (or leaving the cell) undoes it, and a cell emptied and
   run is removed.
+- The pencil right of Reset, or `:edit` (`:e`), shows the cells as one
+  text, to edit at once, as a module is: the lines' numbers, and left of
+  them each cell's number (`[2]`) on the line it starts on, and under it a
+  status bar as the editor's, with the caret's line and column and the Vim
+  toggle, and on its left **Apply** (a check mark), which takes the text
+  back to the cells, and **Discard** (a cross), which goes back to the
+  cells as they were. While Vim is on, the buttons show its commands for
+  them, `:x` and `:q!`; `:q`, `:wq` and `ZZ` apply too, and `ZQ` discards.
+  Each unindented line starts a cell, and the indented or blank lines
+  after it are part of it. A cell that can't be written so (one with
+  unindented lines after its first, or one that starts indented, ends with
+  a blank line, or is a lone `:{`) goes between lines `:{` and `:}`, as in
+  GHCi; a line `:}` is not valid in a cell. A command the notebook doesn't
+  know (one that starts with `:`, as `:q`, or `:reload` and `:edit`, which
+  only work as they are typed) is tinted red. The text is the cells
+  exactly, and back: text → cells → text gives the same text, for any text
+  that the cells give; text typed otherwise is read as closely as it can
+  be (blank lines that end a cell are dropped, and so are `:{` and `:}` a
+  cell doesn't need). Back on the cells, the notebook runs again from
+  fresh bindings if the text changed them; a cell that is as it was keeps
+  its output, dimmed, until replaced. A link made while the text is shown
+  has its cells.
 - A cell that takes a while offers **Interrupt**. Its output streams in,
   limited as a run's is. An interrupt stops only the run or the cell it
   belongs to, even if that is still waiting for another to finish.
@@ -184,7 +206,8 @@ if there is one, else every module, plus the Prelude.
   in order, and their old output stays dimmed until replaced. A cell that
   was interrupted is skipped. An edit to the modules while a cell runs
   interrupts it: it runs again with the others after the edit's load.
-- **Reset** starts GHCi afresh, and clears the cells and the history.
+- **Reset** (an eraser) starts GHCi afresh, and clears the cells and the
+  history.
 - While a module doesn't compile, the notebook is greyed out, and keeps
   its cells.
 

@@ -474,6 +474,8 @@ shapes = [Circle 1, Rect 2 3]
     edits={checker.edits}
     initial={notebookCells}
     completions={result?.ok ? result.completions : null}
+    {vimMode}
+    ontogglevim={() => (vimMode = !vimMode)}
     onchange={(inputs) => (notebookCells = inputs)}
     onevaluate={(input, options) => compiler.ghci(input, inputs, options)}
     onreset={() => compiler.reset()}
