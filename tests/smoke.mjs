@@ -148,6 +148,32 @@ await test("a GHCi line reads the stdin it is given", async () => {
   assert.equal(r.output, "Hello, Notebook!\n[3.141592653589793,6.0]\n9.141592653589793\n");
 });
 
+await test("a program reads stdin to the end", async () => {
+  assert.equal((await ghc.load(main("main :: IO ()\nmain = getContents >>= putStr\n"))).ok, true);
+  const r = await ghc.run("one\ntwo\n");
+  assert.equal(r.exitCode, 0, r.stderr);
+  assert.equal(r.stdout, "one\ntwo\n");
+  assert.equal((await ghc.ghci("main", "three\n")).output, "three\n");
+  assert.equal((await ghc.run("four")).stdout, "four");
+  assert.equal((await ghc.load(example)).ok, true);
+});
+
+await test("the notebook's lines read one stdin, which starts over when it changes", async () => {
+  const line = async (input, stdin) => (await ghc.ghci(input, stdin)).output;
+  assert.equal(await line("getLine", "a\nb\nc\n"), '"a"\n');
+  assert.equal(await line("getLine", "a\nb\nc\n"), '"b"\n');
+  // A run reads it from the start, and the notebook carries on.
+  assert.equal((await ghc.run("a\nb\nc\n")).stdout, "Hello, a!\n[3.141592653589793,6.0]\n9.141592653589793\n");
+  assert.equal(await line("getLine", "a\nb\nc\n"), '"c"\n');
+  assert.match(await line("getLine", "a\nb\nc\n"), /end of file/);
+  assert.equal(await line("getLine", "d\ne\n"), '"d"\n');
+  await ghc.reset();
+  assert.equal(await line("getLine", "d\ne\n"), '"d"\n');
+  assert.equal((await ghc.load(example)).ok, true);
+  assert.equal(await line("getLine", "d\ne\n"), '"d"\n');
+  assert.equal(await line("getContents", "d\ne\n"), '"e\\n"\n');
+});
+
 await test("a program has the arguments and environment it is given, and no others", async () => {
   const source = "import System.Environment\nimport qualified System.Environment.Blank as Blank\nmain :: IO ()\nmain = getArgs >>= print >> Blank.getEnvironment >>= print\n";
   assert.equal((await ghc.load(main(source))).ok, true);
