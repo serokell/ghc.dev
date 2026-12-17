@@ -249,8 +249,9 @@ export async function bootGhc({ shim, dyld, rootfs, hsLibDir, onOutput, onProgra
     },
     // { output, omitted, names }: GHC's reply (errors, :type), then what
     // the line printed; and the names in scope after it, if it changed them
-    // (else null). The line has the inputs that a run has, and reads stdin
-    // from the start.
+    // (else null). The line has the inputs that a run has, but its stdin
+    // goes on from where the last line's stopped, as in GHCi: it starts
+    // over when it changes, on reset and on load.
     async ghci(input, stdin = "", args = [], env = []) {
       writeInputs(stdin, args, env);
       const { result, all, omitted } = await collecting(() => driver.ghcGhci(input));

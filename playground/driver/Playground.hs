@@ -456,23 +456,24 @@ iiModule = IIModule
 iiModule = IIModule . moduleName
 #endif
 
--- Forget GHCi's bindings, and what :set set: its flags are the
--- interactive context's.
+-- Forget GHCi's bindings, what :set set (its flags are the interactive
+-- context's) and how much of stdin the lines have read.
 resetInteractive :: Ghc ()
 resetInteractive = do
   env <- getSession
   dflags <- getSessionDynFlags
   setSession env { hsc_IC = emptyInteractiveContext dflags }
-  liftIO (writeIORef ghciOptions defaultOptions)
+  liftIO (writeIORef ghciOptions defaultOptions >> forgetStdin)
 
 ----------------------------------------------------------------------
 -- run
 
--- Runs main, with stdin read from /tmp/run/stdin. Its output goes to the
--- worker as it is written.
+-- Runs main, with stdin read from /tmp/run/stdin, from the start. Its output
+-- goes to the worker as it is written.
 ghcRun :: IO JSString
 ghcRun = fmap (toJSString . render) $ withState $ \st -> do
-  (exitCode, _, _) <- capturing KeepDumps $ withInputs $ withStdio $ \stderrH -> do
+  (exitCode, _, _) <- capturing KeepDumps $ withInputs $
+      bracket (snd <$> openStdin) hClose $ \inH -> withStdio inH $ \stderrH -> do
     r <- inSession st (interruptibly (execStmt "main" execOptions))
     case r of
       ExecComplete (Right _) _ -> pure 0
@@ -492,28 +493,31 @@ exceptionExitCode h e = case fromException e of
     hPutStrLn h ("<interactive>: " ++ displayException e)
     pure 1
 
+-- /tmp/run/stdin, and the text it was opened with. A missing file is empty.
+openStdin :: IO (String, Handle)
+openStdin = do
+  let path = runDir ++ "/stdin"
+  contents <- readFileStrict path `catch` \(_ :: IOException) -> "" <$ writeFile path ""
+  h <- openFile path ReadMode
+  hSetEncoding h utf8
+  pure (contents, h)
+
 -- Points the stdin, stdout and stderr handles, which the interpreted program
--- shares with the driver, at /tmp/run. The handles are swapped in place,
--- since WASI has no dup2. stdout is line buffered and stderr unbuffered, as
--- on a terminal.
-withStdio :: (Handle -> IO a) -> IO a
-withStdio act = do
-  let inPath = runDir ++ "/stdin"
-      outPath = runDir ++ "/stdout"
-      errPath = runDir ++ "/stderr"
+-- shares with the driver, at inH and /tmp/run. The handles are swapped in
+-- place, since WASI has no dup2. stdout is line buffered and stderr
+-- unbuffered, as on a terminal. inH is the caller's to close.
+withStdio :: Handle -> (Handle -> IO a) -> IO a
+withStdio inH act = do
   hFlush stdout
   hFlush stderr
-  inExists <- (True <$ readFileStrict inPath) `catch` \(_ :: IOException) -> pure False
-  unless inExists (writeFile inPath "")
-  inH <- openFile inPath ReadMode
-  outH <- openFile outPath WriteMode
-  errH <- openFile errPath WriteMode
-  forM_ [inH, outH, errH] (`hSetEncoding` utf8)
+  outH <- openFile (runDir ++ "/stdout") WriteMode
+  errH <- openFile (runDir ++ "/stderr") WriteMode
+  forM_ [outH, errH] (`hSetEncoding` utf8)
   hSetBuffering outH LineBuffering
   hSetBuffering errH NoBuffering
   a <- swapping stdin inH $ swapping stdout outH $ swapping stderr errH $
     act stderr `finally` (hFlush stdout >> hFlush stderr)
-  mapM_ hClose [inH, outH, errH]
+  mapM_ hClose [outH, errH]
   pure a
 
 -- Gives the interpreted program the arguments in /tmp/run/args and the
@@ -535,12 +539,15 @@ withInputs act = do
       mapM_ (Blank.unsetEnv . fst) =<< Blank.getEnvironment
       forM_ vars $ \(name, value) -> Blank.setEnv name value True
 
+-- Gives target the state of with while act runs, and with the state target
+-- ends with: getContents closes stdin's descriptor at the end of the input,
+-- which closing with must then not close again.
 swapping :: Handle -> Handle -> IO a -> IO a
 swapping target with act = case (target, with) of
   (FileHandle _ tv, FileHandle _ wv) -> do
     replacement <- readMVar wv
     original <- swapMVar tv replacement
-    act `finally` void (swapMVar tv original)
+    act `finally` (swapMVar tv original >>= void . swapMVar wv)
   _ -> act
 
 ----------------------------------------------------------------------
@@ -556,7 +563,8 @@ ghcGhci inputJS = fmap (toJSString . render) $ withState $ \st -> do
   let setInputs = maybe id withArgs (optArgs o) . maybe id withProgName (optProg o)
   -- What the line prints goes to the worker as it is written, after this.
   -- With its dumps where GHC makes them, among the messages.
-  (reply, messages, _) <- capturing PrintDumps $ withInputs $ setInputs $ withStdio $ \stderrH ->
+  inH <- notebookStdin
+  (reply, messages, _) <- capturing PrintDumps $ withInputs $ setInputs $ withStdio inH $ \stderrH ->
     inSession st (ghci stderrH input)
       `catch` \(e :: SomeException) -> pure (displayException e ++ "\n")
   names <- inSession st namesInScope
@@ -566,6 +574,27 @@ ghcGhci inputJS = fmap (toJSString . render) $ withState $ \st -> do
     [ ("reply", JString (messages ++ reply))
     , ("names", if changed then JArray (map JString names) else JNull)
     ], st)
+
+-- The notebook's stdin: one stream across its lines, as a handle the lines
+-- open is, and as stdin is in GHCi. It starts over when its text changes,
+-- and with GHCi's bindings (resetInteractive).
+{-# NOINLINE ghciStdin #-}
+ghciStdin :: IORef (Maybe (String, Handle))
+ghciStdin = unsafePerformIO (newIORef Nothing)
+
+notebookStdin :: IO Handle
+notebookStdin = do
+  contents <- readFileStrict (runDir ++ "/stdin") `catch` \(_ :: IOException) -> pure ""
+  readIORef ghciStdin >>= \case
+    Just (opened, h) | opened == contents -> pure h
+    _ -> do
+      forgetStdin
+      (opened, h) <- openStdin
+      writeIORef ghciStdin (Just (opened, h))
+      pure h
+
+forgetStdin :: IO ()
+forgetStdin = readIORef ghciStdin >>= mapM_ (hClose . snd) >> writeIORef ghciStdin Nothing
 
 ghci :: Handle -> String -> Ghc String
 ghci stderrH input

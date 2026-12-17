@@ -94,7 +94,9 @@ On the right of the tab row:
   text; the **arguments**, one per line; and the **environment**, one
   `NAME=value` per line, where a line that isn't one is tinted red and left
   out. The program sees these arguments and this environment only, none of
-  the page's or GHC's.
+  the page's or GHC's. A run reads stdin from the start; the notebook's
+  lines share one stdin, as in GHCi, so each `getLine` gets the next line.
+  It starts over when its text changes, on reset and on load.
 - **Info**, with the GHC version: the compiler, its build date, the
   packages a program can import (boot packages and Hackage packages apart),
   and a button that copies the versions for a bug report.
