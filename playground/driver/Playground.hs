@@ -43,13 +43,15 @@ import GHC.Wasm.Prim (JSString (..), fromJSString, toJSString)
 
 import GHC
 import GHC.Driver.Config.Parser (initParserOpts)
-import GHC.Data.StringBuffer (stringToStringBuffer)
+import GHC.Data.StringBuffer (StringBuffer, stringToStringBuffer)
+import GHC.Driver.Main (hscParseModuleWithLocation)
 import GHC.Parser (parseHeader)
 import qualified GHC.Parser as Parser
 import GHC.Parser.Header (getOptions, toArgs)
 #if __GLASGOW_HASKELL__ >= 914
 import GHC.Driver.Session (dopt, gopt_set, parseDynamicFilePragma, supportedLanguagesAndExtensions, xopt_unset)
 import GHC.Platform (platformArchOS)
+import GHC.Types.Basic (convImportLevel)
 #else
 import GHC.Driver.Session (dopt, gopt_set, parseDynamicFilePragma, xopt_unset)
 #endif
@@ -68,7 +70,7 @@ import GHC.Core.TyCo.Ppr (pprSigmaType)
 import GHC.Data.FastString (mkFastString, unpackFS)
 import GHC.Driver.Env (HscEnv (..), hsc_units)
 import GHC.Driver.Monad (Session (..), modifySession, reflectGhc, reifyGhc)
-import GHC.Runtime.Context (emptyInteractiveContext, setInteractivePrintName)
+import GHC.Runtime.Context (emptyInteractiveContext, icInteractiveModule, setInteractivePrintName)
 import GHC.Types.Error (DiagnosticCode (..), MessageClass (..))
 import GHC.Iface.Type (AltPpr (..), ShowForAllFlag (..), ShowHowMuch (..), ShowSub (..))
 import GHC.Types.Name (getOccString, isSymOcc, pprInfixName)
@@ -617,27 +619,16 @@ ghci stderrH input
   | otherwise = handleSourceError (\e -> printException e >> pure "") $ do
       o <- liftIO (readIORef ghciOptions)
       start <- liftIO getMonotonicTime
-      -- With the flags that :set set.
-      opts <- initParserOpts <$> getInteractiveDynFlags
-      -- The names that the line bound and what it allocated, if it ran
-      -- to the end; as GHCi has them, a declaration or an import
-      -- allocates nothing.
-      done <- if isImport opts input
-        then do
-          decl <- parseImportDecl input
-          ctx <- getContext
-          setContext (ctx ++ [IIDecl decl])
-          pure (Just ([], 0))
-        else if isDecl opts input && not (isStmt opts input)
-          then (\bound -> Just (bound, 0)) <$> runDecls input
-          else do
-            r <- interruptibly (execStmt input execOptions)
-            case r of
-              ExecComplete (Right bound) allocs -> pure (Just (bound, allocs))
-              ExecComplete (Left e) _
-                | Just UserInterrupt <- fromException e -> Nothing <$ liftIO (hPutStrLn stderrH "Interrupted.")
-                | otherwise -> Nothing <$ liftIO (hPutStrLn stderrH ("*** Exception: " ++ displayException e))
-              ExecBreak {} -> pure Nothing
+      flags <- getInteractiveDynFlags
+      let pragmas = sourceOptions flags (stringToStringBuffer input) (execSourceFile execOptions)
+      unless (null pragmas) $ setOptions (map unLoc pragmas) >>= liftIO . hPutStr stderrH
+      result <- runCell input
+      done <- case result of
+        ExecComplete (Right bound) allocs -> pure (Just (bound, allocs))
+        ExecComplete (Left e) _
+          | Just UserInterrupt <- fromException e -> Nothing <$ liftIO (hPutStrLn stderrH "Interrupted.")
+          | otherwise -> Nothing <$ liftIO (hPutStrLn stderrH ("*** Exception: " ++ displayException e))
+        ExecBreak {} -> pure Nothing
       end <- liftIO getMonotonicTime
       -- +t and +s, after what the line printed, as GHCi prints them.
       forM_ done $ \(bound, allocs) -> do
@@ -671,6 +662,57 @@ showWith ctx doc = do
   dflags <- getInteractiveDynFlags
   units <- hsc_units <$> getSession
   pure (showSDocForUser dflags units ctx doc ++ "\n")
+
+-- Follow GHCi.UI.runStmt. A non-statement is a module body, possibly
+-- with several imports and declarations. Install each import before
+-- checking the declarations, and keep it for subsequent cells.
+runCell :: String -> Ghc ExecResult
+runCell input = do
+  flags <- getInteractiveDynFlags
+  if isStmt (initParserOpts flags) input
+    then interruptibly (execStmt input execOptions)
+    else do
+      env <- getSession
+      let prefix = moduleNameString (moduleName (icInteractiveModule (hsc_IC env))) ++ "."
+      setInteractiveDynFlags flags { dumpPrefix = prefix }
+      hsmod <- liftIO $ hscParseModuleWithLocation env (execSourceFile execOptions) (execLineNumber execOptions) input
+      mapM_ (addCellImport . unLoc) (hsmodImports hsmod)
+      -- GHCi treats a lone function or variable binding as a let
+      -- statement (#16089). Pattern bindings stay declarations.
+      case hsmodDecls hsmod of
+        [L l (ValD _ bind@FunBind{})] -> runBinding (locA l) bind
+        [L l (ValD _ bind@VarBind{})] -> runBinding (locA l) bind
+        decls -> do
+          bound <- runParsedDecls decls
+          pure (ExecComplete (Right bound) 0)
+  where
+    runBinding :: SrcSpan -> HsBind GhcPs -> Ghc ExecResult
+    runBinding loc bind = do
+      let binds = ValBinds NoAnnSortKey [L (noAnnSrcSpan loc) bind] []
+          stmt = L (noAnnSrcSpan loc) (LetStmt noAnn (HsValBinds noAnn binds))
+      interruptibly (execStmt' stmt input execOptions)
+
+-- As in GHCi.UI.addNotSubsumed, retain distinct aliases and import
+-- lists. Even after "import M", "import M (x)" must check that M exports x.
+addCellImport :: ImportDecl GhcPs -> Ghc ()
+addCellImport decl = do
+  ctx <- getContext
+  let new = IIDecl decl
+  unless (any (`subsumes` new) ctx) $
+    setContext (new : filter (not . subsumes new) ctx)
+  where
+    subsumes (IIDecl a) (IIDecl b) =
+      unLoc (ideclName a) == unLoc (ideclName b)
+      && ideclAs a == ideclAs b
+#if __GLASGOW_HASKELL__ >= 914
+      && convImportLevel (ideclLevelSpec a) == convImportLevel (ideclLevelSpec b)
+#endif
+      && (not (isImportDeclQualified (ideclQualified a)) || isImportDeclQualified (ideclQualified b))
+      && covers (ideclImportList a) (ideclImportList b)
+    subsumes _ _ = False
+    covers _ (Just (Exactly, L _ [])) = True
+    covers (Just (Exactly, L _ xs)) (Just (Exactly, L _ ys)) = all (`elem` xs) ys
+    covers a b = a == b
 
 -- :info, as GHCi's infoThing: every thing the name could refer to, with
 -- its fixity and instances. Children of a thing in the list are left out
@@ -771,11 +813,14 @@ setCmd str = case break isSpace str of
     _ -> pure "syntax: :set prog <progname>\n"
   (setting, _) | setting `elem` unsupportedSettings ->
     pure (":set " ++ setting ++ " isn't supported in the notebook\n")
-  _ -> withArguments str $ \wds -> do
-    let (plus, minus) = partitionEithers (map plusOption wds)
-    replies <- mapM (setOption True) plus
-    flagsReply <- if null minus then pure "" else newFlags minus
-    pure (concat replies ++ flagsReply)
+  _ -> withArguments str setOptions
+
+setOptions :: [String] -> Ghc String
+setOptions wds = do
+  let (plus, minus) = partitionEithers (map plusOption wds)
+  replies <- mapM (setOption True) plus
+  flagsReply <- if null minus then pure "" else newFlags minus
+  pure (concat replies ++ flagsReply)
 
 -- :unset, as GHCi's unsetOptions: -ffoo is undone by -fno-foo, and -XFoo
 -- by -XNoFoo.
@@ -949,6 +994,16 @@ ghcHeader sourceJS = fmap (toJSString . render) $ withState $ \st -> do
 ----------------------------------------------------------------------
 -- highlight
 
+sourceOptions :: DynFlags -> StringBuffer -> FilePath -> [Located String]
+sourceOptions flags buf file = snd (getOptions (initParserOpts flags)
+#if __GLASGOW_HASKELL__ >= 1000
+  (initSourceErrorContext flags)
+#endif
+#if __GLASGOW_HASKELL__ >= 914
+  (supportedLanguagesAndExtensions (platformArchOS (targetPlatform flags)))
+#endif
+  buf file)
+
 -- What a module's text is made of, for highlighting, as GHC's parser reads
 -- it (the lexer alone can't tell: layout and some tokens depend on the
 -- parser): the spans of names, literals, comments and the other tokens,
@@ -966,19 +1021,12 @@ ghcHighlight sourceJS = fmap (toJSString . render) $ withState $ \st -> do
   let buf = stringToStringBuffer (fromJSString sourceJS)
   result <- inSession st $ do
     dflags0 <- getSessionDynFlags
-#if __GLASGOW_HASKELL__ >= 1000
+    let pragmas = sourceOptions dflags0 buf "highlight.hs"
+#if __GLASGOW_HASKELL__ >= 914
     logger <- getLogger
-    let exts = supportedLanguagesAndExtensions (platformArchOS (targetPlatform dflags0))
-        (_, pragmas) = getOptions (initParserOpts dflags0) (initSourceErrorContext dflags0) exts buf "highlight.hs"
-        applyPragmas = parseDynamicFilePragma logger dflags0 pragmas
-#elif __GLASGOW_HASKELL__ >= 914
-    logger <- getLogger
-    let exts = supportedLanguagesAndExtensions (platformArchOS (targetPlatform dflags0))
-        (_, pragmas) = getOptions (initParserOpts dflags0) exts buf "highlight.hs"
-        applyPragmas = parseDynamicFilePragma logger dflags0 pragmas
+    let applyPragmas = parseDynamicFilePragma logger dflags0 pragmas
 #else
-    let (_, pragmas) = getOptions (initParserOpts dflags0) buf "highlight.hs"
-        applyPragmas = parseDynamicFilePragma dflags0 pragmas
+    let applyPragmas = parseDynamicFilePragma dflags0 pragmas
 #endif
     dflags1 <- liftIO $ (fstOf3 <$> applyPragmas) `catch` \(_ :: SomeException) -> pure dflags0
     -- Comments are kept, in the annotations.
