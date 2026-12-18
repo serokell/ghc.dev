@@ -684,6 +684,44 @@ await test("GHCi works in the context of the load", async () => {
   assert.match(await ghci("True && 'x'"), /error: \[GHC-83865\]/);
 });
 
+await test("a notebook cell preserves layout across multiple equations and blank lines", async () => {
+  const cell = `fib :: Int -> Int
+
+fib 0 = 0
+fib 1 = 1
+fib n =
+  fib (n-1)
+    + fib (n-2)
+`;
+  assert.deepEqual(fromText(`:{\n${cell}\n:}`), [cell]);
+  assert.equal(await ghci(cell), "");
+  assert.equal(await ghci("fib 10"), "55\n");
+});
+
+await test("imports apply to declarations in the same cell and to later cells", async () => {
+  const cell = `import qualified Data.Char as C
+import Data.List (intercalate)
+shout = map C.toUpper`;
+  assert.equal(await ghci(cell), "");
+  assert.equal(await ghci('intercalate " " (map shout ["hi", "there"])'), '"HI THERE"\n');
+  assert.equal(await ghci("C.toLower 'A'"), "'a'\n");
+  assert.equal(await ghci("(a, b) = (40, 2)"), "");
+  assert.equal(await ghci("a + b"), "42\n");
+});
+
+await test("a lone binding warns about shadowing just like an explicit let", async () => {
+  assert.equal(await ghci("{-# OPTIONS_GHC -Wname-shadowing #-}\nshadowed = 1 :: Int"), "");
+  assert.match(await ghci("shadowed = 2 :: Int"), /-Wname-shadowing/);
+  assert.match(await ghci("let shadowed = 3 :: Int"), /-Wname-shadowing/);
+  await ghc.reset();
+});
+
+await test("a cell's LANGUAGE pragma also applies to later cells", async () => {
+  assert.equal(await ghci("{-# LANGUAGE MagicHash #-}\nx# = 'a'"), "");
+  assert.equal(await ghci("x#"), "'a'\n");
+  await ghc.reset();
+});
+
 await test(":info and :browse, and their shorthands", async () => {
   assert.equal(await ghci(":info area"), "area :: Shape -> Double \t-- Defined at Shapes.hs:6:1\n");
   const shape = await ghci(":i Shape");
