@@ -253,9 +253,7 @@
           name = "serve";
           runtimeInputs = [ pkgs.caddy ];
           runtimeEnv.SITE = "${self.packages.${system}.ghc-dev}/out";
-          text = ''
-            exec caddy file-server --root "$SITE" --listen "127.0.0.1:''${1:-8080}"
-          '';
+          text = builtins.readFile ./playground/scripts/serve.sh;
         };
         # The model of the playground's concurrency, typeset by TLATeX. In
         # landscape, as its longest lines don't fit the width of a page.

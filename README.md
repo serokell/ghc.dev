@@ -26,6 +26,7 @@ Run `nix run .#serve` to preview the full site at <http://127.0.0.1:8080/>.
 Nix builds the site if needed and Caddy serves it directly from the Nix store.
 
 To use a different port, run `nix run .#serve -- 9090`.
+Stop any other server on that port first. Caddy uses `SO_REUSEPORT`, so Linux can load-balance connections between both servers.
 
 ## Playground
 
