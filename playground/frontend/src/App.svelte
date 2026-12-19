@@ -302,7 +302,22 @@ shapes = [Circle 1, Rect 2 3]
   const scheduleCheck = () => checker.schedule();
   let result = $derived(checker.result);
 
-  let outputTab = $state<OutputTab>("run");
+  // The selected tab belongs to this visit. Keep it across reloads
+  // without changing the saved project or its shared URL.
+  function initialOutputTab(): OutputTab {
+    const tab: OutputTab | undefined = history.state?.outputTab;
+    if (!tab || tab === "run") return "run";
+    if (tab === "notebook" || tab === "messages" || tab === "flags") return tab;
+    return savedFlags.includes(tab) ? tab : "flags";
+  }
+
+  let outputTab = $state<OutputTab>(initialOutputTab());
+  $effect(() => {
+    if (outputTab !== (history.state?.outputTab ?? "run")) {
+      history.replaceState({ ...history.state, outputTab }, "");
+    }
+  });
+
   const runner = new Runner(compiler, checker, () => inputs);
 
   // The output's links to the editor (Main, Inputs) show it if it is hidden.
