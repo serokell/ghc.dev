@@ -225,11 +225,10 @@ excerpts. A red dot on the tab means the last check failed.
 flag, named as `-ddump-to-file` would name the file
 (`Main.dump-simpl`). It shows the dumps of the module in the editor.
 
-- The **Flags** page picks which `-ddump-*` flags every load has (by
-  default only `-ddump-simpl`), with which `-dsuppress-*` flags, and
-  `-dno-typeable-binds`, which is off by default: it doesn't only hide the
-  Typeable bindings, it doesn't generate them, so a program that uses
-  Typeable doesn't run (a flag that only hides them is proposed in
+- The **Flags** page selects the flags for every load. None are selected
+  by default. It offers `-ddump-*`, `-dsuppress-*` and `-dno-typeable-binds`.
+  The last flag prevents GHC from generating Typeable bindings,
+  so a program that uses Typeable doesn't run (a flag that only hides them is proposed in
   [#23403](https://gitlab.haskell.org/ghc/ghc/-/issues/23403)). Only the dumps of stages the playground's GHC goes
   through are offered: it compiles to bytecode without `-O`, so there's no
   Cmm or assembly. A flag that turns others on or off (`-dsuppress-all`)
