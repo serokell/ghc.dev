@@ -11,6 +11,7 @@ export interface Saved {
   // The Inputs tab's arguments and environment, as typed.
   args: string;
   env: string;
+  notebook: string[];
   vim: boolean;
   // The id of the compiler picked last.
   compiler: string | null;

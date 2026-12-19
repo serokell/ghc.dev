@@ -25,8 +25,7 @@
     // interrupts it, as its code may be stale: it runs again with the
     // others once the edit is loaded.
     edits: number;
-    // The cells to start with, from a link; they run with the first
-    // session.
+    // Cells from a link, snapshot or storage open as text for review.
     initial: string[];
     // What the last successful load had in scope, for completion.
     completions: Completions | null;
@@ -58,8 +57,9 @@
     slow: boolean;
   }
 
+  const initialInputs = untrack(() => initial);
   let cells = $state<Cell[]>(
-    untrack(() => initial).map((input) => ({ input, output: null, omitted: 0, stale: false, stopped: false, slow: false })),
+    initialInputs.map((input) => ({ input, output: null, omitted: 0, stale: false, stopped: false, slow: false })),
   );
   let input = $state("");
   // The names in scope since a line changed them (an import, a binding);
@@ -71,7 +71,7 @@
     lineNames = null;
   });
   let busy = $state(false);
-  let history: string[] = untrack(() => [...initial]);
+  let history: string[] = [...initialInputs];
   // Position in `history` while browsing it with the arrow keys; equal to
   // its length when not browsing.
   let historyIndex = history.length;
@@ -191,6 +191,10 @@
   // The line being evaluated is aborted, and its answer ignored (spec:
   // NbReplay).
   async function replay(fresh: boolean) {
+    if (textMode) {
+      replayPending = true;
+      return;
+    }
     const token = abandon();
     const runnable = cells.filter((c) => !c.stopped);
     for (const c of runnable) c.stale = true;
@@ -224,8 +228,14 @@
   // The cells as one text (notebook-text.ts), to edit them all at once.
   // Going back to the cells takes the text's: if they differ, the notebook
   // runs again from fresh bindings, as after editing a cell.
-  let textMode = $state(false);
-  let text = $state("");
+  let textMode = $state(initialInputs.length > 0);
+  // Several loads while editing need only one replay on leaving the text.
+  let replayPending = false;
+  let text = $state(toText(initialInputs));
+  const textInputs = $derived(fromText(text));
+  const cellsChanged = $derived(
+    textInputs.length !== cells.length || textInputs.some((input, i) => input !== cells[i].input),
+  );
   let textField = $state<TextField>();
   let cursor = $state({ line: 1, col: 1 });
 
@@ -282,6 +292,13 @@
 
   async function showText() {
     editing = null;
+    // Interrupt is hidden in text mode. Abandon the current evaluation
+    // without marking its cell stopped, even if it is still queued.
+    if (busy) {
+      abandon();
+      busy = false;
+      replayPending = true;
+    }
     text = toText(cells.map((c) => c.input));
     textMode = true;
     await tick();
@@ -290,17 +307,22 @@
 
   // Back to the cells as they were.
   function discardText() {
-    textMode = false;
+    leaveText(false);
   }
 
   function showCells() {
-    const inputs = fromText(text);
-    textMode = false;
-    if (inputs.length === cells.length && inputs.every((input, i) => input === cells[i].input)) return;
+    if (!cellsChanged) return discardText();
     // A cell that is as it was keeps its output, dimmed until replaced.
-    cells = inputs.map((input, i) =>
+    cells = textInputs.map((input, i) =>
       cells[i]?.input === input ? cells[i] : { input, output: null, omitted: 0, stale: false, stopped: false, slow: false },
     );
+    leaveText(true);
+  }
+
+  function leaveText(changed: boolean) {
+    textMode = false;
+    if (!changed && !replayPending) return;
+    replayPending = false;
     if (!paused) {
       replay(true);
     } else {
@@ -312,7 +334,7 @@
   }
 
   $effect(() => {
-    const inputs = textMode ? fromText(text) : cells.map((c) => c.input);
+    const inputs = textMode ? textInputs : cells.map((c) => c.input);
     untrack(() => onchange(inputs));
   });
 
@@ -418,14 +440,17 @@
       <div class="status-bar">
         <!-- Vim's ways to do the same, while it is on. -->
         <span class="leave-buttons">
-          <button class="leave apply" onclick={showCells} aria-label="Apply" title="Apply: back to the cells, with this text">
-            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
-            {#if vimMode}<span class="mono key">:x</span>{/if}
+          <button class="leave run" onclick={showCells} aria-label="Run" title="Run: back to the cells with this text">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5v9l8-4.5z" fill="currentColor" /></svg>
+            Run
           </button>
-          <button class="leave discard" onclick={discardText} aria-label="Discard" title="Discard: back to the cells as they were">
-            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          {#if vimMode}<span class="mono key">:x</span>{/if}
+          {#if cellsChanged}
+            <button class="leave discard" onclick={discardText} aria-label="Discard" title="Discard: back to the cells as they were">
+              Discard
+            </button>
             {#if vimMode}<span class="mono key">:q!</span>{/if}
-          </button>
+          {/if}
         </span>
         <span class="spacer"></span>
         <span>Ln {cursor.line}, Col {cursor.col}</span>
@@ -575,8 +600,7 @@
     display: flex;
     flex-direction: column;
   }
-  /* As the editor's Stop GHC, as tall, with an icon, and Vim's command
-     for it while Vim is on. */
+  /* Same height as the editor's Stop GHC button. */
   .leave {
     height: 20px;
     display: flex;
@@ -592,18 +616,25 @@
   /* Closer than the status bar's parts: the two go together. */
   .leave-buttons {
     display: flex;
+    align-items: center;
     gap: 6px;
   }
-  .leave:hover {
-    background: var(--tab-hover);
+  .run {
+    border: none;
+    background-color: var(--button);
+    background-image: var(--button-light);
+    color: var(--button-ink);
+    font-weight: 600;
   }
-  .apply:hover {
-    color: var(--success);
+  .run:hover {
+    background-image: var(--button-light-hover);
   }
   .discard:hover {
+    background: var(--tab-hover);
     color: var(--error);
   }
   .key {
+    margin-right: 6px;
     font-size: 11px;
     line-height: 1;
     color: var(--text-dim);

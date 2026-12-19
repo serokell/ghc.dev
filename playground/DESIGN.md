@@ -181,10 +181,12 @@ if there is one, else every module, plus the Prelude.
   text, to edit at once, as a module is: the lines' numbers, and left of
   them each cell's number (`[2]`) on the line it starts on, and under it a
   status bar as the editor's, with the caret's line and column and the Vim
-  toggle, and on its left **Apply** (a check mark), which takes the text
-  back to the cells, and **Discard** (a cross), which goes back to the
-  cells as they were. While Vim is on, the buttons show its commands for
-  them, `:x` and `:q!`; `:q`, `:wq` and `ZZ` apply too, and `ZQ` discards.
+  toggle, and on its left **Run** (a triangle), which takes the text
+  back to the cells, and **Discard**, which goes back to the
+  cells as they were. **Discard** appears only when applying the text
+  would change the cells. In Vim mode, `:x` appears beside **Run**
+  and `:q!` beside **Discard**. `:q`, `:wq` and `ZZ` also apply the text,
+  and `ZQ` discards.
   Each unindented line starts a cell, and the indented or blank lines
   after it are part of it. A cell that can't be written so (one with
   unindented lines after its first, or one that starts indented, ends with
@@ -195,16 +197,20 @@ if there is one, else every module, plus the Prelude.
   exactly, and back: text → cells → text gives the same text, for any text
   that the cells give; text typed otherwise is read as closely as it can
   be (blank lines that end a cell are dropped, and so are `:{` and `:}` a
-  cell doesn't need). Back on the cells, the notebook runs again from
-  fresh bindings if the text changed them; a cell that is as it was keeps
-  its output, dimmed, until replaced. A link made while the text is shown
-  has its cells.
+  cell doesn't need). A link made while the text is shown has its cells.
+- A non-empty notebook from a link, a snapshot or browser storage opens
+  in text mode. No cells run until **Run** runs the text as edited or
+  **Discard** runs the original cells. An empty notebook opens in cell mode.
+- Entering text mode interrupts any cell in progress. Replay waits until
+  **Run** or **Discard**, then runs once from fresh bindings if entering
+  text mode interrupted a cell, a new session started, or Run changed
+  the cells. An unchanged cell keeps its output, dimmed, until replaced.
 - A cell that takes a while offers **Interrupt**. Its output streams in,
   limited as a run's is. An interrupt stops only the run or the cell it
   belongs to, even if that is still waiting for another to finish.
 - **Every successful load starts GHCi afresh**, so the cells run again,
   in order, and their old output stays dimmed until replaced. A cell that
-  was interrupted is skipped. An edit to the modules while a cell runs
+  the visitor interrupted is skipped. An edit to the modules while a cell runs
   interrupts it: it runs again with the others after the edit's load.
 - **Reset** (an eraser) starts GHCi afresh, and clears the cells and the
   history.
