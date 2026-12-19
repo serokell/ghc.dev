@@ -127,7 +127,7 @@ until the next edit.
 ### The output panel
 
 Run, Notebook, Messages and Dumps can all be selected from startup.
-Compiler loading and errors leave the selected tab in place.
+Compiler loading, errors and page reloads leave the selected tab in place.
 
 **Run** runs `main` of module `Main`, when the visitor asks:
 
