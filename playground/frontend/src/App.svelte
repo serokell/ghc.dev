@@ -95,8 +95,7 @@ shapes = [Circle 1, Rect 2 3]
   let mainShown = $derived(
     main !== undefined &&
       (modules.find((m) => m.id === activeId) ?? modules[0]) === main &&
-      (editorView === "editor" || (editorView === "trash" && trash.length === 0) ||
-        (editorView === "info" && compiler.current === null)),
+      (editorView === "editor" || (editorView === "trash" && trash.length === 0)),
   );
 
   // A Haskell file's path and its module's name are kept in step, both
