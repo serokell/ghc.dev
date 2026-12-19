@@ -164,8 +164,7 @@ shapes = [Circle 1, Rect 2 3]
   let argsText = $state(shared ? shared.args : (saved.args ?? ""));
   let envText = $state(shared ? shared.env : (saved.env ?? ""));
   let inputs = $derived<Inputs>({ stdin, args: parseArgs(argsText), env: parseEnv(envText).env });
-  // The notebook's cells, as typed. They are kept here, not only in the
-  // notebook, which doesn't exist until the modules first compile.
+  // The notebook's cells, as typed, for snapshots and local storage.
   let notebookCells = $state<string[]>(shared?.notebook ?? saved.notebook ?? []);
   let vimMode = $state(saved.vim ?? false);
   // Which panels are shown (LayoutSwitch).
@@ -302,13 +301,6 @@ shapes = [Circle 1, Rect 2 3]
   }));
   const scheduleCheck = () => checker.schedule();
   let result = $derived(checker.result);
-
-  // The notebook's tab opens with the first successful load, and stays open:
-  // while some module doesn't compile, the notebook is paused.
-  let notebookShown = $state(false);
-  $effect(() => {
-    if (result?.ok) notebookShown = true;
-  });
 
   let outputTab = $state<OutputTab>("run");
   const runner = new Runner(compiler, checker, () => inputs);
@@ -465,7 +457,7 @@ shapes = [Circle 1, Rect 2 3]
       onapply={applyFlags}
       flagStates={(selected) => compiler.flagStates([...offeredFlags], selected)}
       file={(modules.find((m) => m.id === activeId) ?? modules[0])?.name ?? null}
-      notebook={notebookShown ? notebook : undefined}
+      {notebook}
       onrun={run}
       oninterrupt={() => runner.interrupt()}
     />

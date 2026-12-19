@@ -22,13 +22,9 @@
     running: boolean;
     // Whether the run waits for the modules to be checked.
     waiting: boolean;
-    // The tab the visitor picked. While it is unavailable (say, the Core
-    // dump of a module that fails to type check), Messages is shown instead,
-    // and the picked tab comes back as soon as it is available again.
     picked: OutputTab;
-    // The notebook, from the first successful load on. It stays mounted
-    // while another tab is shown, so that it keeps its cells.
-    notebook?: Snippet;
+    // Keep the notebook mounted across tab changes and compiler loads.
+    notebook: Snippet;
     onrun: () => void;
     // Interrupts the program while it runs, or cancels it while it waits.
     oninterrupt: () => void;
@@ -81,31 +77,21 @@
     document.fonts.ready.then(measure);
   });
 
-  function available(tab: OutputTab): boolean {
-    if (tab === "messages") return true;
-    if (tab === "run") return result?.ok ?? false;
-    if (tab === "notebook") return notebook !== undefined;
-    if (tab === "flags") return true;
-    return dumpTabs.includes(tab) && fileDumps[tab] !== undefined;
-  }
-
   // The dump that the Dumps tab opens: the one picked last.
-  let lastDump = $state<OutputTab>("-ddump-simpl");
-  function pickDump(tab: OutputTab) {
-    picked = tab;
-    lastDump = tab;
-  }
-  // The Dumps tab opens the last dump picked, or else the latest one there
-  // is, but not a trace, which is long, and there even when its stage
-  // failed; or else the Flags page.
-  let dumpToOpen = $derived<OutputTab>(
-    available(lastDump)
+  let lastDump = $state<"flags" | `-ddump-${string}`>("-ddump-simpl");
+  $effect(() => {
+    if (picked !== "run" && picked !== "notebook" && picked !== "messages") lastDump = picked;
+  });
+  // Prefer the last selection even while waiting for its dump. Otherwise
+  // choose the latest available non-trace dump, then any dump, then Flags.
+  const hasDump = (flag: string) => fileDumps[flag] !== undefined;
+  let dumpToOpen = $derived<typeof lastDump>(
+    lastDump === "flags" || dumpTabs.includes(lastDump)
       ? lastDump
-      : ([...dumpTabs].reverse().find((f) => !isTrace(f) && available(f)) ?? dumpTabs.find(available) ?? "flags"),
+      : ([...dumpTabs].reverse().find((f) => !isTrace(f) && hasDump(f)) ?? dumpTabs.find(hasDump) ?? "flags"),
   );
 
-  let shown = $derived(available(picked) ? picked : "messages");
-  let showingDump = $derived(shown !== "run" && shown !== "notebook" && shown !== "messages");
+  let showingDump = $derived(picked !== "run" && picked !== "notebook" && picked !== "messages");
   let failed = $derived(result !== null && !result.ok);
   let shownRun = $derived(runOutput ?? runResult);
   let dimmed = $derived(running && runOutput === null);
@@ -115,11 +101,9 @@
   <div class="tabs" role="tablist" aria-label="Output">
     <button
       class="tab"
-      class:active={shown === "run"}
+      class:active={picked === "run"}
       role="tab"
-      aria-selected={shown === "run"}
-      disabled={!available("run")}
-      title={available("run") ? undefined : "Available once every module compiles"}
+      aria-selected={picked === "run"}
       onclick={() => (picked = "run")}
     >
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.2v9.6l7.5-4.8z" /></svg>
@@ -127,11 +111,9 @@
     </button>
     <button
       class="tab"
-      class:active={shown === "notebook"}
+      class:active={picked === "notebook"}
       role="tab"
-      aria-selected={shown === "notebook"}
-      disabled={!available("notebook")}
-      title={available("notebook") ? undefined : "Available once every module compiles"}
+      aria-selected={picked === "notebook"}
       onclick={() => (picked = "notebook")}
     >
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.2" /><path d="M4.6 6.2 6.8 8l-2.2 1.8M8.6 10h2.8" /></svg>
@@ -139,9 +121,9 @@
     </button>
     <button
       class="tab"
-      class:active={shown === "messages"}
+      class:active={picked === "messages"}
       role="tab"
-      aria-selected={shown === "messages"}
+      aria-selected={picked === "messages"}
       onclick={() => (picked = "messages")}
     >
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.2h11v7.6H7.2l-3 2.4v-2.4H2.5z" /></svg>
@@ -154,7 +136,7 @@
       class:active={showingDump}
       role="tab"
       aria-selected={showingDump}
-      onclick={() => pickDump(dumpToOpen)}
+      onclick={() => (picked = dumpToOpen)}
     >
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 14 5.2 8 8.2 2 5.2zM2 8.2l6 3 6-3M2 11.2l6 3 6-3" /></svg>
       <span class="tab-label">Dumps</span>
@@ -166,12 +148,11 @@
       {#each dumpTabs as flag (flag)}
         <button
           class="tab dump"
-          class:active={shown === flag}
+          class:active={picked === flag}
           role="tab"
-          aria-selected={shown === flag}
-          disabled={!available(flag)}
+          aria-selected={picked === flag}
           title={flag}
-          onclick={() => pickDump(flag)}
+          onclick={() => (picked = flag)}
         >
           <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3.8 1.8h5.4l3 3v9.4H3.8zM9.2 1.8v3h3M6 8.2h4M6 10.9h4" /></svg>
           <span class="name"><bdi>{dumpFileName(flag)}</bdi></span>
@@ -180,10 +161,10 @@
       </div>
       <button
         class="tab flags-tab"
-        class:active={shown === "flags"}
+        class:active={picked === "flags"}
         role="tab"
-        aria-selected={shown === "flags"}
-        onclick={() => pickDump("flags")}
+        aria-selected={picked === "flags"}
+        onclick={() => (picked = "flags")}
       >
         <span class="line">
           <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 11.5h11" /><circle cx="6" cy="4.5" r="1.6" fill="var(--panel)" /><circle cx="10.5" cy="11.5" r="1.6" fill="var(--panel)" /></svg>
@@ -193,19 +174,19 @@
     </div>
   {/if}
 
-  {#if notebook}
-    <div class="notebook-tab" class:hidden={shown !== "notebook"}>
-      {@render notebook()}
-    </div>
-  {/if}
+  <div class="notebook-tab" class:hidden={picked !== "notebook"}>
+    {@render notebook()}
+  </div>
 
-  {#if shown === "flags"}
+  {#if picked === "flags"}
     <DumpFlags applied={flags} bind:draft={draftFlags} {onapply} {flagStates} />
   {/if}
 
-  <div class="body" class:hidden={shown === "notebook" || shown === "flags"}>
-    {#if shown === "run"}
-      {#if !result?.hasMain}
+  <div class="body" class:hidden={picked === "notebook" || picked === "flags"}>
+    {#if picked === "run"}
+      {#if !result?.ok}
+        {@render compilationStatus()}
+      {:else if !result.hasMain}
         <p class="note">There is no <code>main</code> to run. Define <code>main</code> in module <code>Main</code>, or use the Notebook tab.</p>
       {:else}
         <!-- stdout takes the space that stderr leaves, and stderr takes as
@@ -254,7 +235,7 @@
           {/if}
         </div>
       {/if}
-    {:else if shown === "messages"}
+    {:else if picked === "messages"}
       {#if result}
         <pre class="mono box messages">{#each splitCodes(result.messages) as piece}{#if piece.code}<a class="code" href={codeUrl(piece.code)} target="_blank" rel="noopener">{piece.text}</a>{:else}{piece.text}{/if}{/each}</pre>
         {#if failed}
@@ -266,11 +247,28 @@
       {:else}
         <p class="note">Compiling…</p>
       {/if}
-    {:else if showingDump && shown !== "flags" && result}
-      <pre class="mono box dump-text">{fileDumps[shown]}</pre>
+    {:else if picked !== "flags" && picked !== "notebook"}
+      {#if !result}
+        <p class="note">Compiling…</p>
+      {:else if hasDump(picked)}
+        <pre class="mono box dump-text">{fileDumps[picked]}</pre>
+      {:else}
+        <p class="note">GHC produced no <code>{picked}</code> dump for <code>{file}</code>.</p>
+      {/if}
     {/if}
   </div>
 </section>
+
+{#snippet compilationStatus()}
+  <p class="note">
+    {#if !result}
+      Compiling…
+    {:else}
+      {result.stopped ? "Compilation stopped." : "Compilation failed."}
+      <button class="link" onclick={() => picked = "messages"}>Show messages</button>
+    {/if}
+  </p>
+{/snippet}
 
 {#snippet link(text: Snippet, onclick: (() => void) | null)}
   {#if onclick}

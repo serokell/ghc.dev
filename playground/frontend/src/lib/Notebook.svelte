@@ -11,8 +11,8 @@
   import { unknownCommand, type Completions } from "./completion";
 
   interface Props {
-    // While some module doesn't compile, the notebook is grayed out and
-    // takes no input, but keeps its cells and its history.
+    // Before the first successful load and after a failed load, the cells
+    // are paused. The text editor remains available.
     paused: boolean;
     // Whether its tab is shown. Opening the tab puts the caret in the new
     // cell.
@@ -542,7 +542,7 @@
       >
         <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6" /><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" /></svg>
       </button>
-      <button class="button icon" onclick={reset} disabled={busy} aria-label="Reset" title="Clear the cells and start afresh">
+      <button class="button icon" onclick={reset} disabled={busy || paused} aria-label="Reset" title="Clear the cells and start afresh">
         <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H8.5l-5-5a2 2 0 0 1 0-2.8l9.8-9.8a2 2 0 0 1 2.8 0l4.4 4.4a2 2 0 0 1 0 2.8L11.5 20" /><path d="M7.5 9.5l7 7" /></svg>
       </button>
       <button class="button icon" onclick={showText} aria-label="Edit as text" title="Edit the cells as one text">

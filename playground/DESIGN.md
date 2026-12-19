@@ -126,7 +126,8 @@ until the next edit.
 
 ### The output panel
 
-Four tabs: Run, Notebook, Messages and Dumps.
+Run, Notebook, Messages and Dumps can all be selected from startup.
+Compiler loading and errors leave the selected tab in place.
 
 **Run** runs `main` of module `Main`, when the visitor asks:
 
@@ -144,8 +145,8 @@ Four tabs: Run, Notebook, Messages and Dumps.
 - Output is kept up to 4 million characters per stream; the rest is
   counted as discarded. Only the rows in view are drawn, so a program that
   prints a lot doesn't slow the page.
-- Run is available once every module compiles. Without a `main`, the tab
-  says so.
+- The Run tab shows compilation progress or a link to error messages.
+  Running the program requires a successful load and a `main`.
 - Run during a check waits for it, and then runs the modules as they are,
   if they compile. While it waits, the footer has **Cancel**.
 
@@ -214,8 +215,9 @@ if there is one, else every module, plus the Prelude.
   interrupts it: it runs again with the others after the edit's load.
 - **Reset** (an eraser) starts GHCi afresh, and clears the cells and the
   history.
-- While a module doesn't compile, the notebook is greyed out, and keeps
-  its cells.
+- Before the first successful load or while a module fails to compile,
+  evaluation is paused. The notebook keeps its cells, and Edit as text
+  remains available.
 
 **Messages** is GHC's output exactly as `ghc` prints it: the
 `[1 of 2] Compiling …` lines and the diagnostics with their source
@@ -234,8 +236,8 @@ flag, named as `-ddump-to-file` would name the file
   Cmm or assembly. A flag that turns others on or off (`-dsuppress-all`)
   shows them locked, as GHC parses them. **Generate** applies the flags.
 - A module that fails still has the dumps of the stages it got through.
-  The tab picked last comes back when it has a dump again; meanwhile
-  Messages is shown.
+  Each configured dump tab stays selectable. It shows a notice when
+  GHC has not produced that dump for the current file.
 
 ---
 
