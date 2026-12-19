@@ -231,10 +231,13 @@ shapes = [Circle 1, Rect 2 3]
   }
 
   // Saving: the same state as a JSON snapshot, to download.
+  // Keep the URL until the next save or until the document unloads.
+  let snapshotUrl: string | null = null;
+
   function save() {
-    const url = URL.createObjectURL(new Blob([toFile(snapshot())], { type: "application/json" }));
-    Object.assign(document.createElement("a"), { href: url, download: "playground.json" }).click();
-    URL.revokeObjectURL(url);
+    if (snapshotUrl) URL.revokeObjectURL(snapshotUrl);
+    snapshotUrl = URL.createObjectURL(new Blob([toFile(snapshot())], { type: "application/json" }));
+    Object.assign(document.createElement("a"), { href: snapshotUrl, download: "playground.json" }).click();
   }
 
   // Loading a JSON snapshot opens it as a link would: the page opens again
