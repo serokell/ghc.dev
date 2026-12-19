@@ -121,7 +121,7 @@
   // their subtab.
   let trashShown = $derived(view === "trash" && trash.length > 0);
   let inputsShown = $derived(view === "inputs");
-  let infoShown = $derived(view === "info" && compiler !== null);
+  let infoShown = $derived(view === "info");
   let editorShown = $derived(!trashShown && !inputsShown && !infoShown);
   let restoreErrors = $state<Record<number, string>>({});
 
@@ -251,19 +251,17 @@
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8h7.4M6.6 5.4 9.2 8l-2.6 2.6M9.8 2.5h2.7a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9.8" /></svg>
       <span class="tab-label">Inputs</span>
     </button>
-    {#if compiler}
-      <button
-        class="tab info-tab"
-        class:active={infoShown}
-        role="tab"
-        aria-selected={infoShown}
-        title="The compiler and its packages"
-        onclick={() => (view = "info")}
-      >
-        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v4M8 4.8v.1" /></svg>
-        <span class="tab-label">Info</span>
-      </button>
-    {/if}
+    <button
+      class="tab info-tab"
+      class:active={infoShown}
+      role="tab"
+      aria-selected={infoShown}
+      title="The compiler and its packages"
+      onclick={() => (view = "info")}
+    >
+      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v4M8 4.8v.1" /></svg>
+      <span class="tab-label">Info</span>
+    </button>
   </div>
 
   <div class="editor-area" class:hidden={!editorShown}>
@@ -284,8 +282,12 @@
     {@render inputs()}
   </div>
 
-  {#if infoShown && compiler}
-    <CompilerInfo {compiler} />
+  {#if infoShown}
+    {#if compiler}
+      <CompilerInfo {compiler} />
+    {:else}
+      <p class="info-note">{booting ? "Loading compiler information…" : "Compiler information unavailable"}</p>
+    {/if}
   {/if}
 
   {#if trashShown}
@@ -479,7 +481,11 @@
     align-items: flex-start;
     gap: 12px;
   }
-  .trash-note {
+  .info-note {
+    flex: 1;
+    padding: 16px;
+  }
+  .info-note, .trash-note {
     margin: 0;
     font-size: 13px;
     color: var(--text-dim);
