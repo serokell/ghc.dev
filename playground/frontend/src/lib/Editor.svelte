@@ -439,11 +439,13 @@
   $effect(() => {
     const enabled = vimMode;
     untrack(async () => {
+      const focused = document.activeElement;
       if (enabled) await loadVim();
       // It may have been turned off again while loading.
       if (enabled !== vimMode) return;
       view?.dispatch({ effects: vimCompartment.reconfigure(vimExtension(enabled, true)) });
-      view?.focus();
+      // The user may have focused another field while Vim loaded.
+      if (document.activeElement === focused) view?.focus();
     });
   });
 </script>
