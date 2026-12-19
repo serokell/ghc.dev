@@ -167,7 +167,7 @@ shapes = [Circle 1, Rect 2 3]
   let inputs = $derived<Inputs>({ stdin, args: parseArgs(argsText), env: parseEnv(envText).env });
   // The notebook's cells, as typed. They are kept here, not only in the
   // notebook, which doesn't exist until the modules first compile.
-  let notebookCells = $state<string[]>(shared?.notebook ?? []);
+  let notebookCells = $state<string[]>(shared?.notebook ?? saved.notebook ?? []);
   let vimMode = $state(saved.vim ?? false);
   // Which panels are shown (LayoutSwitch).
   let layout = $state<storage.Layout>(
@@ -192,6 +192,7 @@ shapes = [Circle 1, Rect 2 3]
       stdin,
       args: argsText,
       env: envText,
+      notebook: notebookCells,
       vim: vimMode,
       compiler: compiler.current?.id ?? saved.compiler ?? null,
       flags: ghcFlags,
