@@ -261,8 +261,7 @@
         onclick={() => (view = "info")}
       >
         <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v4M8 4.8v.1" /></svg>
-        <!-- One flex item, so that the version shares the label's baseline. -->
-        <span class="tab-label">Info <span class="info-version">{compiler.release}</span></span>
+        <span class="tab-label">Info</span>
       </button>
     {/if}
   </div>
@@ -438,19 +437,6 @@
   .inputs-tab,
   .info-tab {
     gap: 6px;
-  }
-  /* No line height of its own: the label's sets the line, so that a
-     monospace font that reaches further below the baseline doesn't make the
-     line taller, which would move the label off the other tabs' baseline. */
-  .info-version {
-    line-height: 0;
-    margin-left: 2px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--text-faint);
-  }
-  .info-tab.active .info-version {
-    color: var(--text-dim);
   }
   .count {
     font-size: 11px;
