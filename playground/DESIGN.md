@@ -104,7 +104,7 @@ On the right of the tab row:
   the page's or GHC's. A run reads stdin from the start; the notebook's
   lines share one stdin, as in GHCi, so each `getLine` gets the next line.
   It starts over when its text changes, on reset and on load.
-- **Info**, with the GHC version: the compiler, its build date, the
+- **Info** shows the compiler version, its build date, the
   packages a program can import (boot packages and Hackage packages apart),
   and a button that copies the versions for a bug report.
 
