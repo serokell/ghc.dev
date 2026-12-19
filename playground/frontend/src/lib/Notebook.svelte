@@ -525,7 +525,6 @@
             value={input}
             label="New cell"
             disabled={paused}
-            placeholder={paused ? "Paused until every module compiles" : undefined}
             completions={scope}
             onchange={(text) => (input = text)}
             onenter={enter}
