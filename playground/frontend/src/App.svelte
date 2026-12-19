@@ -200,9 +200,11 @@ shapes = [Circle 1, Rect 2 3]
     });
   });
 
+  let manualLink = $state("");
+
   // Sharing: a link with every input (the modules, the Inputs tab, the
-  // notebook's cells and the flags), copied to the clipboard. Where that isn't allowed, the link goes
-  // in the address bar instead, to copy from there.
+  // notebook's cells and the flags), copied to the clipboard. If copying fails,
+  // show the link below the header.
   // A note next to the button: the outcome of sharing, which fades, or why
   // the link that opened the page couldn't be read, which stays.
   let shareNote = $state<string | null>(linkError);
@@ -271,9 +273,7 @@ shapes = [Circle 1, Rect 2 3]
       await navigator.clipboard.writeText(url);
       note("Link copied");
     } catch {
-      // Not a change of page, so it doesn't fire hashchange.
-      history.replaceState(null, "", url);
-      note("Copy the link from the address bar");
+      manualLink = url;
     }
   }
 
@@ -414,6 +414,13 @@ shapes = [Circle 1, Rect 2 3]
     </a>
   </header>
 
+  {#if manualLink}
+    <div class="notice">
+      <span>Link:</span>
+      <a href={manualLink} target="_blank" rel="noopener">{manualLink}</a>
+      <button onclick={() => manualLink = ""}>Hide</button>
+    </div>
+  {/if}
   <main class="workspace" data-layout={layout}>
     <EditorPanel
       {modules}
@@ -492,6 +499,43 @@ shapes = [Circle 1, Rect 2 3]
     height: 100dvh;
     display: flex;
     flex-direction: column;
+  }
+
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    background: var(--panel);
+    color: var(--text-bright);
+    font-size: 14px;
+  }
+
+  .notice a {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--text);
+  }
+
+  .notice a:hover,
+  .notice a:focus-visible {
+    color: var(--text-bright);
+  }
+
+  .notice button {
+    color: inherit;
+    background: var(--tab-hover);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 4px 8px;
+  }
+
+  .notice button:hover {
+    background: var(--border-strong);
+    cursor: pointer;
   }
 
   header {

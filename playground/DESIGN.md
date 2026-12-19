@@ -27,7 +27,7 @@ The header has:
 - **The project's buttons**, each saying on hover what it does:
   - **Link** copies a link to the project: the files, the Inputs tab, the
     notebook's cells, the compiler and the dump flags. Where the clipboard
-    isn't allowed, the link goes in the address bar to copy from there.
+    isn't allowed, the link appears below the header for manual copying.
     Its hover says how long the link is.
   - **Save** downloads the same state as a JSON snapshot; its hover says
     the snapshot's size.
