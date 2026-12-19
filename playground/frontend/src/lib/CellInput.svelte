@@ -4,7 +4,7 @@
   // the word being typed is shown shaded after the caret, and Tab takes it.
   import { onMount, untrack } from "svelte";
   import { Compartment, EditorState, StateEffect, StateField } from "@codemirror/state";
-  import { Decoration, EditorView, WidgetType, drawSelection, keymap, placeholder as placeholderText } from "@codemirror/view";
+  import { Decoration, EditorView, WidgetType, drawSelection, keymap } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, insertNewline } from "@codemirror/commands";
   import { suggest, type Completions } from "./completion";
 
@@ -12,7 +12,6 @@
     value: string;
     label: string;
     disabled?: boolean;
-    placeholder?: string;
     // What the last successful load had in scope; null for no completion.
     completions: Completions | null;
     onchange: (text: string) => void;
@@ -25,7 +24,7 @@
     onblur?: () => void;
   }
 
-  let { value, label, disabled = false, placeholder, completions, onchange, onenter, onarrow, onescape, onblur }: Props =
+  let { value, label, disabled = false, completions, onchange, onenter, onarrow, onescape, onblur }: Props =
     $props();
 
   let element: HTMLDivElement;
@@ -34,7 +33,6 @@
   // While the text is being set from outside, which isn't a change to
   // report.
   let syncing = false;
-  const shownPlaceholder = new Compartment();
 
   export function focus() {
     view.focus();
@@ -127,9 +125,7 @@
       "&.cm-focused .cm-cursor": { borderLeftColor: "var(--accent)" },
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
         { backgroundColor: "rgba(171, 163, 207, 0.25)" },
-      ".cm-placeholder": { color: "var(--text-faint)" },
-      // The suggestion, shaded as the placeholder; only in the cell being
-      // typed in.
+      // Show the suggestion only in the cell being typed in.
       ".cm-ghost": { color: "var(--text-faint)" },
       "&:not(.cm-focused) .cm-ghost": { display: "none" },
     },
@@ -148,7 +144,6 @@
           keymap.of([...defaultKeymap, ...historyKeymap]),
           suggestion,
           editable.of(EditorView.editable.of(!untrack(() => disabled))),
-          shownPlaceholder.of(placeholderText(untrack(() => placeholder) ?? "")),
           EditorView.contentAttributes.of({ "aria-label": untrack(() => label), spellcheck: "false", autocorrect: "off",
             autocapitalize: "off" }),
           theme,
@@ -178,11 +173,6 @@
   $effect(() => {
     const off = disabled;
     view?.dispatch({ effects: [editable.reconfigure(EditorView.editable.of(!off)), dismiss.of(null)] });
-  });
-
-  $effect(() => {
-    const text = placeholder ?? "";
-    view?.dispatch({ effects: shownPlaceholder.reconfigure(placeholderText(text)) });
   });
 </script>
 

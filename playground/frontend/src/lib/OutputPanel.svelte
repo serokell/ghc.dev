@@ -175,6 +175,9 @@
   {/if}
 
   <div class="notebook-tab" class:hidden={picked !== "notebook"}>
+    {#if picked === "notebook" && !result?.ok}
+      {@render compilationStatus()}
+    {/if}
     {@render notebook()}
   </div>
 
@@ -544,6 +547,9 @@
     font-size: 12px;
     line-height: 1.6;
     color: var(--text-dim);
+  }
+  .notebook-tab > .note {
+    padding: 14px 16px 0;
   }
   .note code {
     font-size: 12px;
