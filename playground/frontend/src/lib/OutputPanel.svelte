@@ -321,6 +321,7 @@
   }
   .dump-tabs {
     min-width: 0;
+    overflow: clip;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--name-width) + 39px, 140px)), 1fr));
   }
@@ -365,6 +366,14 @@
     gap: 6px;
     font-size: 12px;
   }
+  /* The grid clips the divider before the first column of each row. */
+  .tab.dump::after {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: 1px;
+    background: var(--tab-divider);
+  }
   .tab.dump svg {
     flex-shrink: 0;
   }
@@ -390,7 +399,7 @@
   .flags-tab {
     align-items: flex-start;
     font-size: 12px;
-    border-left: 1px solid var(--border);
+    border-left: 1px solid var(--tab-divider);
   }
   .flags-tab .line {
     height: 32px;

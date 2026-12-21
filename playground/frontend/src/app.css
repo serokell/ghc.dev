@@ -8,6 +8,7 @@
   --border-strong: #3a3a40;
   --border-focus: #55555c;
   --tab-hover: #2a2a2e;
+  --tab-divider: rgb(255 255 255 / 5%);
   --text: #bdbdc4;
   --text-bright: #e7e7ed;
   --text-code: #d6d6dc;
@@ -102,6 +103,10 @@ code {
   font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.tabs > :is(.tab, .tab-group):not(:first-child) {
+  border-left: 1px solid var(--tab-divider);
 }
 
 /* A tab's or a button's label, centred by its capitals and baseline, as

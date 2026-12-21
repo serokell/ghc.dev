@@ -438,10 +438,17 @@
   .info-tab {
     gap: 6px;
   }
+  .inputs-tab {
+    min-width: 88px;
+    justify-content: center;
+  }
   .count {
+    box-sizing: border-box;
+    min-width: 16px;
+    padding: 0 4px;
     font-size: 11px;
     line-height: 16px;
-    padding: 0 6px;
+    text-align: center;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.08);
   }
